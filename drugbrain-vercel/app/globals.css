@@ -142,6 +142,15 @@ body {
 .input-field:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,0.15); background: rgba(255,255,255,0.08); }
 .input-field::placeholder { color: #8b8ba7; }
 
+/* Presentation print */
+@media print {
+  header, footer, .tab-pill, .btn-primary, .chip { display: none !important; }
+  body { background: white !important; color: #111 !important; }
+  .glass-card, .glass-card-strong, .glass-card-warning { background: white !important; border: 1px solid #e5e7eb !important; backdrop-filter: none !important; }
+  .prose-dark { color: #111 !important; }
+  .prose-dark h1, .prose-dark h2, .prose-dark h3, .prose-dark strong { color: #4f46e5 !important; }
+}
+
 .toast-enter { animation: toastIn 0.3s ease; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 

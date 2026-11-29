@@ -48,11 +48,11 @@ export async function askGroq(patient:Patient, query:string, opts:{isTable?:bool
   const cached = respCache.get(cKey);
   if(cached && Date.now()-cached.ts < RESP_TTL) return cached.data;
 
-  const tableInstr = opts.isTable ? "\nهام: اعرض الأدوية في جدول Markdown (الدواء | الجرعة | ملاحظات)." : "";
+  const tableInstr = opts.isTable ? "\nهام: اعرض الأدوية في جدول Markdown منسق بعناوين واضحة (الدواء | الجرعة | التكرار | ملاحظات)." : "";
   const bookContext = buildContext(q);
   const contextBlock = bookContext ? `\n\nالسياق من الكتب:\n${bookContext}\n\nاعتمد عليه أولاً.` : "";
 
-  const system = `أنت DrugBrain — خبير صيدلي. أجب بالعربية العامية المصرية باختصار مفيد. راعِ بيانات المريض. لا تشخّص نهائياً — انصح بمراجعة صيدلي/طبيب.`;
+  const system = `أنت DrugBrain — خبير صيدلي أكاديمي. أجب بالعربية المصرية الواضحة، منظم جداً بـ Markdown بعناوين ## مع إيموجي. كل قسم بعنوان واضح ومحتوى نقطي/جدولي. لا تخلط الأقسام. لا تشخّص نهائياً — انصح بمراجعة صيدلي/طبيب. استخدم مصادر الكتب عند توفرها واذكرها باختصار.`;
   const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}${contextBlock}\nالسؤال: ${q}`;
 
   let lastErr="";

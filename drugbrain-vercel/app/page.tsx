@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import ResultCard, { Skeleton } from "@/components/ResultCard";
+import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import OcrUpload from "@/components/OcrUpload";
 import Header from "@/components/Header";
 import { ageCategory, type Patient } from "@/lib/groq";
@@ -32,6 +32,7 @@ export default function Home() {
   const [toast, setToast] = useState<string | null>(null);
 
   const patient: Patient = useMemo(()=>({ gender, age, weight, conditions }),[gender,age,weight,conditions]);
+  const patientBadge = useMemo(()=> `${gender} · ${age} سنة · ${weight} كجم${conditions.length ? " · "+conditions.join("، ") : ""}`, [gender,age,weight,conditions]);
 
   function toggleCondition(c:string){ setConditions(p=> p.includes(c) ? p.filter(x=>x!==c) : [...p,c]); }
   function onDrugInputChange(v:string){ setDrugInput(v); setDrugSuggestions(v.trim().length>=1 ? searchDrugs(v) : []); }
@@ -205,7 +206,7 @@ export default function Home() {
             </div>
 
             <div id="result-anchor" />
-            {loading && <Skeleton />}
+            {loading && <SkeletonPro />}
             {error && (
               <div className="glass-card-warning p-4 mt-4 animate-fadeIn">
                 <div className="flex gap-3">
@@ -221,7 +222,7 @@ export default function Home() {
                 </div>
               </div>
             )}
-            {result && <ResultCard text={result.text} warning={result.warning} title={result.title} />}
+            {result && <StructuredResult text={result.text} warning={result.warning} title={result.title} patientBadge={patientBadge} />}
 
             {!result && !loading && !error && (
               <div className="mt-4 text-center py-8 glass-card border-dashed">
