@@ -136,7 +136,17 @@ function MiniGauge({ value, refRange }: { value: string; refRange: string | unde
   );
 }
 
-export default function LabReportPremium({ labs, summary, warnings, confidence, engine, quality, onLabsChange, onCopyText }: Props) {
+export default function LabReportPremium({ labs: rawLabs, summary, warnings, confidence, engine, quality, onLabsChange, onCopyText }: Props) {
+  // Filter out header rows that Vision might mistakenly extract
+  const labs = useMemo(() => rawLabs.filter(l => {
+    const t = (l.test||"").trim().toLowerCase();
+    if (!t || t.length < 2) return false;
+    if (/^(result|reference|unit|biochemistry|investigation|test|value|normal range)$/i.test(t)) return false;
+    if (t === "biochemistry" && !l.value) return false;
+    // If test name is exactly "Result Reference" etc, skip
+    if (/result.*reference.*unit/i.test(t)) return false;
+    return true;
+  }), [rawLabs]);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editVal, setEditVal] = useState("");
 

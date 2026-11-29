@@ -138,6 +138,7 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
   const sections = parseSections(text);
   const hasStructured = sections.length > 1 || (sections.length===1 && sections[0].title !== "📌 ملخص");
   const totalFlags = countFlags(text);
+  const isLabResult = /تحاليل|تفسير التحاليل|الملخص السريع|النتائج المستخرجة|Biochemistry|Blood sugar/i.test(text) || (title||"").includes("تحاليل") || (title||"").includes("🩸") || (title||"").includes("تفسير");
 
   function copyAll(){ navigator.clipboard.writeText(text); setCopied(true); setTimeout(()=>setCopied(false),1400); }
 
@@ -148,7 +149,7 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
           <span className={`w-2.5 h-2.5 rounded-full ${warning ? "bg-red-400 animate-pulse shadow-[0_0_10px_rgba(248,113,113,0.8)]" : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]"}`} />
           <h3 className={`font-black text-sm sm:text-[15px] truncate ${warning ? "text-red-300" : "text-white"}`}>{title ?? "📄 النتيجة"}</h3>
           {warning && <span className="text-[10px] bg-red-500 text-white px-2.5 py-1 rounded-full font-black animate-pulse shadow-lg">تنبيه مهم</span>}
-          {totalFlags>0 && <span className={`text-[11px] px-2.5 py-1 rounded-full font-black border ${warning ? "bg-red-500 text-white border-red-400" : "bg-amber-500 text-black border-amber-400"}`}>⚠️ {totalFlags} غير طبيعي</span>}
+          {isLabResult && totalFlags>0 && <span className={`text-[11px] px-2.5 py-1 rounded-full font-black border ${warning ? "bg-red-500 text-white border-red-400" : "bg-amber-500 text-black border-amber-400"}`}>⚠️ {totalFlags} غير طبيعي</span>}
         </div>
         <div className="flex items-center gap-1.5">
           {patientBadge && <span className="hidden lg:inline text-[11px] bg-violet-500/15 text-violet-300 border border-violet-500/20 px-2.5 py-1 rounded-full">{patientBadge}</span>}
@@ -159,8 +160,8 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
 
       {patientBadge && <div className="lg:hidden px-4 py-2.5 text-[11px] text-violet-300 bg-violet-500/10 border-b border-violet-500/15 flex items-center gap-2">👤 {patientBadge}</div>}
 
-      {/* ultra-visible problem banner */}
-      {totalFlags>0 && (
+      {/* ultra-visible problem banner — lab only */}
+      {totalFlags>0 && (()=>{ const isLabResult = /تحاليل|تفسير التحاليل|الملخص السريع|النتائج المستخرجة|Biochemistry|Blood sugar/i.test(text) || (title||"").includes("تحاليل") || (title||"").includes("🩸"); if(!isLabResult) return null; return (
         <div className={`mx-3 sm:mx-4 mt-4 rounded-2xl p-4 border-2 flex gap-4 items-center shadow-xl ${warning ? "bg-gradient-to-br from-red-600 to-rose-600 border-red-300 text-white" : "bg-gradient-to-br from-amber-400 to-yellow-400 border-amber-300 text-zinc-900"}`}>
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0 ${warning ? "bg-white text-red-600 shadow-lg animate-pulse" : "bg-zinc-900 text-amber-400 shadow"}`}>🚨</div>
           <div className="min-w-0 flex-1">
@@ -177,16 +178,16 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
             <span className="text-[10px] font-bold tracking-widest uppercase">مشكلة</span>
           </div>
         </div>
-      )}
+      );})()}
 
-      {/* legend for tables */}
-      {totalFlags>0 && (
+      {/* legend for tables — lab only */}
+      {totalFlags>0 && (()=>{ const isLabResult = /تحاليل|تفسير التحاليل|الملخص السريع|النتائج المستخرجة|Biochemistry|Blood sugar/i.test(text) || (title||"").includes("تحاليل") || (title||"").includes("🩸"); if(!isLabResult) return null; return (
         <div className="mx-3 sm:mx-4 mt-3 flex flex-wrap gap-2 text-[11px] font-bold">
           <span className="flex items-center gap-1.5 bg-red-500 text-white px-2.5 py-1 rounded-full shadow"><span className="w-2 h-2 bg-white rounded-full animate-pulse"/> مرتفع / حرج</span>
           <span className="flex items-center gap-1.5 bg-amber-500 text-black px-2.5 py-1 rounded-full"><span className="w-2 h-2 bg-black rounded-full"/> منخفض</span>
           <span className="flex items-center gap-1.5 bg-emerald-500 text-white px-2.5 py-1 rounded-full">✅ طبيعي</span>
         </div>
-      )}
+      );})()}
 
       <div className="p-3 sm:p-4 space-y-3">
         {hasStructured ? sections.map((sec, idx) => {
