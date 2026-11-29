@@ -1,7 +1,6 @@
 import { buildContext } from "./knowledge";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-// تم تحديثها نوفمبر 2026 — موديلات Groq الحالية (القديمة اتوقفت)
 const MODELS = [
   "openai/gpt-oss-120b",
   "openai/gpt-oss-20b",
@@ -18,94 +17,76 @@ const MODELS = [
   "llama3-8b-8192",
 ];
 
-export interface Patient {
-  gender: string;
-  age: number;
-  weight: number;
-  conditions: string[];
-}
+export interface Patient { gender: string; age: number; weight: number; conditions: string[]; }
+export function ageCategory(age:number){ if(age<2) return "رضيع"; if(age<12) return "طفل"; if(age<18) return "مراهق"; if(age<65) return "بالغ"; return "كبير سن"; }
 
-export function ageCategory(age: number): string {
-  if (age < 2) return "رضيع (أقل من سنتين)";
-  if (age < 12) return "طفل";
-  if (age < 18) return "مراهق";
-  if (age < 65) return "بالغ";
-  return "كبير سن";
-}
+const WARNING_KEYWORDS = ["خطر","خطير","ممنوع","تحذير","تفاعل خطير","contraindicated","dangerous","warning","severe","نزيف","مميت","احذر","لا يجوز","يُمنع"];
+export function isWarning(t:string){ const l=t.toLowerCase(); return WARNING_KEYWORDS.some(k=>l.includes(k)); }
 
-const WARNING_KEYWORDS = [
-  "خطر", "خطير", "ممنوع", "تحذير", "تفاعل خطير",
-  "contraindicated", "dangerous", "warning", "severe",
-  "نزيف", "مميت", "احذر", "لا يجوز", "يُمنع",
-];
-
-export function isWarning(text: string): boolean {
-  const lower = text.toLowerCase();
-  return WARNING_KEYWORDS.some((kw) => lower.includes(kw));
-}
-
-function buildPatientBlock(p: Patient): string {
-  const cat = ageCategory(p.age);
-  let s = `المريض ${p.gender}، فئة عمرية: ${cat}، عمره ${p.age} سنة، وزنه ${p.weight} كجم.`;
-  if (p.conditions.length) s += ` عنده: ${p.conditions.join("، ")}.`;
-  if (p.age < 12) s += "\nتنبيه: المريض طفل — احسب الجرعة على أساس الوزن (mg/kg) وكن دقيقاً جداً.";
+function buildPatientBlock(p:Patient){
+  const cat=ageCategory(p.age);
+  let s=`المريض ${p.gender}، ${cat}، ${p.age} سنة، ${p.weight} كجم.`;
+  if(p.conditions.length) s+=` حالات: ${p.conditions.join("، ")}.`;
+  if(p.age<12) s+="\nتنبيه: طفل — احسب الجرعة mg/kg بدقة.";
   return s;
 }
 
-export async function askGroq(
-  patient: Patient,
-  query: string,
-  opts: { isTable?: boolean } = {}
-): Promise<{ text: string; warning: boolean }> {
+// client + server cache (dedupe repeated prompts)
+const respCache = new Map<string,{data:any,ts:number}>();
+const RESP_TTL = 4*60*1000;
+function cacheKey(patient:Patient, query:string){ return `${patient.age}|${patient.weight}|${patient.gender}|${patient.conditions.join(",")}|${query.slice(0,200)}`; }
+
+export async function askGroq(patient:Patient, query:string, opts:{isTable?:boolean}={}): Promise<{text:string;warning:boolean;model?:string}>{
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("GROQ_API_KEY مش موجود — ضيفه في Vercel → Settings → Environment Variables");
-  }
+  if(!apiKey) throw new Error("GROQ_API_KEY مش موجود — Vercel → Settings → Environment Variables");
+  if(!query?.trim()) throw new Error("السؤال فاضي");
 
-  const tableInstr = opts.isTable
-    ? "\nهام: اعرض الأدوية في جدول Markdown (الدواء | الجرعة | ملاحظات)."
-    : "";
+  // trim very long inputs (OCR could be huge)
+  const q = query.length>4000 ? query.slice(0,4000)+"... (تم الاقتطاع)" : query;
 
-  // سياق من الكتب (Clinical Pharmacology + Stockley's + Mosby's) — بحث بالكلمات المفتاحية
-  const bookContext = buildContext(query);
-  const contextBlock = bookContext
-    ? `\n\nالسياق من الكتب المرجعية:\n${bookContext}\n\nاعتمد على السياق ده أولاً، ولو مش كافي كمّل من معرفتك.`
-    : "";
+  const cKey = cacheKey(patient, q);
+  const cached = respCache.get(cKey);
+  if(cached && Date.now()-cached.ts < RESP_TTL) return cached.data;
 
-  const system = `أنت DrugBrain — خبير صيدلي. أجب باللهجة المصرية العامية، مع مراعاة بيانات المريض في الجرعات والتحذيرات. لو السؤال خارج الأدوية، وضّح إنك مساعد دوائي. لا تعطِ تشخيصاً نهائياً — شجّع مراجعة الطبيب/الصيدلي.`;
+  const tableInstr = opts.isTable ? "\nهام: اعرض الأدوية في جدول Markdown (الدواء | الجرعة | ملاحظات)." : "";
+  const bookContext = buildContext(q);
+  const contextBlock = bookContext ? `\n\nالسياق من الكتب:\n${bookContext}\n\nاعتمد عليه أولاً.` : "";
 
-  const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}${contextBlock}\nالسؤال: ${query}`;
+  const system = `أنت DrugBrain — خبير صيدلي. أجب بالعربية العامية المصرية باختصار مفيد. راعِ بيانات المريض. لا تشخّص نهائياً — انصح بمراجعة صيدلي/طبيب.`;
+  const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}${contextBlock}\nالسؤال: ${q}`;
 
-  let lastErr = "";
-  for (const model of MODELS) {
-    const res = await fetch(GROQ_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        max_tokens: 2048,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: user },
-        ],
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const text: string = data?.choices?.[0]?.message?.content ?? "مفيش رد من النموذج.";
-      return { text, warning: isWarning(text) };
+  let lastErr="";
+  for(const model of MODELS){
+    try{
+      const controller = new AbortController();
+      const t = setTimeout(()=>controller.abort(), 22000);
+      const res = await fetch(GROQ_URL,{
+        method:"POST",
+        headers:{ "Content-Type":"application/json", Authorization:`Bearer ${apiKey}` },
+        body: JSON.stringify({ model, temperature:0.15, max_tokens:1600, messages:[{role:"system",content:system},{role:"user",content:user}] }),
+        signal: controller.signal,
+      });
+      clearTimeout(t);
+      if(res.ok){
+        const data=await res.json();
+        const text:string = data?.choices?.[0]?.message?.content ?? "مفيش رد.";
+        const out={text, warning:isWarning(text), model};
+        respCache.set(cKey,{data:out, ts:Date.now()});
+        if(respCache.size>100) { const k = respCache.keys().next().value as string; if(k) respCache.delete(k); }
+        return out;
+      }
+      lastErr = await res.text();
+      const retryable = res.status===404 || res.status===400 || /model|decommissioned|not_found|does not exist/i.test(lastErr);
+      if(!retryable) throw new Error(`Groq ${res.status} على ${model}: ${lastErr.slice(0,350)}`);
+      // otherwise try next model
+    }catch(e:any){
+      lastErr = e?.message ?? String(e);
+      if(e?.name==="AbortError"){ lastErr = `انتهت المهلة على ${model} — هنجرّب موديل تاني`; continue; }
+      // network error -> try next model
+      if(/fetch|network|abort|timeout/i.test(lastErr)) continue;
+      // if it's explicit throw from above, rethrow
+      if(lastErr.startsWith("Groq ")) throw new Error(lastErr);
     }
-    lastErr = await res.text();
-    // لو decommissioned/model_not_found جرّب الموديل اللي بعده
-    const isRetryable = res.status === 404 || res.status === 400 || lastErr.includes("model") || lastErr.includes("decommissioned");
-    if (!isRetryable) {
-      throw new Error(`Groq API error (${res.status}) على ${model}: ${lastErr.slice(0, 400)}`);
-    }
-    // else continue to next model
   }
-  throw new Error(`كل موديلات Groq فشلت. آخر خطأ: ${lastErr.slice(0, 600)}`);
+  throw new Error(`الموديلات كلها فشلت. جرّب تاني أو افتح /api/health. آخر خطأ: ${lastErr.slice(0,500)}`);
 }
