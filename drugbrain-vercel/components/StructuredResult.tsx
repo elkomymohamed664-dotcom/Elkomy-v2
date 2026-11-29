@@ -159,6 +159,26 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
 
       {patientBadge && <div className="lg:hidden px-4 py-2.5 text-[11px] text-violet-300 bg-violet-500/10 border-b border-violet-500/15 flex items-center gap-2">👤 {patientBadge}</div>}
 
+      {/* ultra-visible problem banner */}
+      {totalFlags>0 && (
+        <div className={`mx-3 sm:mx-4 mt-4 rounded-2xl p-4 border-2 flex gap-4 items-center shadow-xl ${warning ? "bg-gradient-to-br from-red-600 to-rose-600 border-red-300 text-white" : "bg-gradient-to-br from-amber-400 to-yellow-400 border-amber-300 text-zinc-900"}`}>
+          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0 ${warning ? "bg-white text-red-600 shadow-lg animate-pulse" : "bg-zinc-900 text-amber-400 shadow"}`}>🚨</div>
+          <div className="min-w-0 flex-1">
+            <div className="font-black text-[15px] leading-none flex items-center gap-2 flex-wrap">
+              <span>تم اكتشاف {totalFlags} تحليل غير طبيعي</span>
+              <span className={`text-[11px] px-3 py-1 rounded-full font-black ${warning ? "bg-white text-red-600 shadow" : "bg-zinc-900 text-amber-400 shadow"}`}>⚠️ يحتاج متابعة</span>
+            </div>
+            <div className={`text-xs mt-1.5 leading-relaxed ${warning ? "text-white/85" : "text-zinc-700"}`}>
+              كل مشكلة مميزة بلون <b>أحمر للمرتفع/الحرج</b> و <b>أصفر للمنخفض</b> — مرّر للأسفل للتفاصيل
+            </div>
+          </div>
+          <div className={`hidden sm:flex flex-col items-center gap-1 px-4 py-2 rounded-xl border ${warning ? "bg-white/15 border-white/20 text-white" : "bg-black/10 border-black/10 text-zinc-900"}`}>
+            <span className="text-2xl font-black leading-none">{totalFlags}</span>
+            <span className="text-[10px] font-bold tracking-widest uppercase">مشكلة</span>
+          </div>
+        </div>
+      )}
+
       {/* legend for tables */}
       {totalFlags>0 && (
         <div className="mx-3 sm:mx-4 mt-3 flex flex-wrap gap-2 text-[11px] font-bold">

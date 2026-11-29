@@ -325,6 +325,80 @@ export default function LabReportPremium({ labs, summary, warnings, confidence, 
         )}
       </div>
 
+      {/* 🔥 PROBLEM SPOTLIGHT — ultra visible */}
+      {stats.abnormal > 0 && (
+        <div className="px-4 sm:px-6 py-4 bg-black/30 border-y border-red-500/10">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-black text-sm text-white flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-sm" />
+              المشاكل المكتشفة
+              <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black">{stats.abnormal} مشكلة</span>
+            </h4>
+            <span className="text-[11px] text-white/30 hidden sm:inline">راجع الطبيب — كل مشكلة مميزة بلونها</span>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {labs
+              .filter((l) => getFlagMeta(l.flag).key !== "normal")
+              .sort((a, b) => {
+                const order = { critical: 0, high: 1, low: 2 } as any;
+                return (order[getFlagMeta(a.flag).key] ?? 3) - (order[getFlagMeta(b.flag).key] ?? 3);
+              })
+              .map((lab, i) => {
+                const meta = getFlagMeta(lab.flag);
+                const isCritical = meta.key === "critical";
+                const isHigh = meta.key === "high";
+                const ref = parseReference(lab.reference);
+                const numVal = parseFloat(String(lab.value).replace(",", "."));
+                let deltaTxt = "";
+                if (ref && !isNaN(numVal)) {
+                  if (isHigh || isCritical) {
+                    const over = numVal - ref.max;
+                    const pct = ((over / ref.max) * 100).toFixed(0);
+                    deltaTxt = `+${over.toFixed(1)} (+${pct}%) فوق الطبيعي`;
+                  } else if (meta.key === "low") {
+                    const under = ref.min - numVal;
+                    const pct = ((under / ref.min) * 100).toFixed(0);
+                    deltaTxt = `-${under.toFixed(1)} (-${pct}%) تحت الطبيعي`;
+                  }
+                }
+                return (
+                  <div
+                    key={i}
+                    className={`relative overflow-hidden rounded-2xl p-4 border-2 flex flex-col gap-2 ${
+                      isCritical
+                        ? "bg-gradient-to-br from-rose-600 to-red-600 border-rose-300 shadow-lg shadow-rose-500/20 animate-pulse"
+                        : isHigh
+                        ? "bg-gradient-to-br from-red-500 to-orange-500 border-red-300 shadow-md"
+                        : "bg-gradient-to-br from-amber-400 to-yellow-400 border-amber-300 shadow-md"
+                    }`}
+                  >
+                    {/* Shine effect */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/10 to-white/0 pointer-events-none" />
+                    <div className="relative flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className={`font-black text-sm leading-none truncate ${isCritical || isHigh ? "text-white" : "text-zinc-900"}`}>{lab.test}</div>
+                        {lab.arabicName && <div className={`text-[11px] leading-none mt-1 truncate ${isCritical || isHigh ? "text-white/70" : "text-zinc-700"}`}>{lab.arabicName}</div>}
+                        <div className={`text-[11px] mt-2 font-mono px-2 py-0.5 rounded-full inline-block border ${isCritical || isHigh ? "bg-black/20 text-white/80 border-white/20" : "bg-black/10 text-zinc-800 border-black/10"}`}>
+                          الطبيعي: {lab.reference || "—"} {lab.unit ? `• ${lab.unit}` : ""}
+                        </div>
+                      </div>
+                      <span className={`text-[11px] font-black px-3 py-1 rounded-full whitespace-nowrap ${isCritical ? "bg-white text-rose-600 shadow" : isHigh ? "bg-white text-red-600 shadow" : "bg-zinc-900 text-amber-300 shadow"}`}>
+                        {meta.icon} {meta.label}
+                      </span>
+                    </div>
+                    <div className="relative flex items-baseline gap-2 mt-1">
+                      <span className={`font-black font-mono text-3xl tracking-tight leading-none ${isCritical || isHigh ? "text-white" : "text-zinc-900"}`}>{lab.value}</span>
+                      {lab.unit && <span className={`text-xs font-bold ${isCritical || isHigh ? "text-white/70" : "text-zinc-700"}`}>{lab.unit}</span>}
+                      <span className={`mr-auto text-[11px] font-bold px-2 py-1 rounded-full ${isCritical ? "bg-white text-rose-600" : isHigh ? "bg-white text-red-600" : "bg-zinc-900 text-amber-300"}`}>{deltaTxt || "خارج الطبيعي"}</span>
+                    </div>
+                    {isCritical && <div className="relative text-xs font-bold text-white/90 bg-black/20 rounded-lg px-3 py-2 border border-white/20 leading-relaxed">🚨 حرج — راجع الطوارئ/الطبيب فوراً</div>}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
       {/* Summary / Warnings */}
       {(summary || (warnings && warnings.length > 0)) && (
         <div className="px-4 sm:px-6 py-4 bg-white/[0.02] border-y border-white/5 space-y-3">
