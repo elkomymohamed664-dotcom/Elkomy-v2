@@ -25,6 +25,7 @@ export default function Home() {
   const [drugs, setDrugs] = useState("");
   const [rxText, setRxText] = useState("");
   const [labText, setLabText] = useState("");
+  const [labStructured, setLabStructured] = useState<any[] | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -199,8 +200,8 @@ export default function Home() {
               {tab==="lab" && (
                 <div className="animate-fadeIn">
                   <h2 className="font-black">🩸 تحليل التحاليل</h2>
-                  <OcrUpload mode="lab" label="📸 ارفع صورة التحليل" value={labText} onChange={setLabText} placeholder="أو اكتب النتائج: Hb 8.5, WBC 12, Creatinine 1.8..." />
-                  <button disabled={loading || !labText.trim()} onClick={()=>callApi("/api/lab",{patient, text:labText},"🩸 تفسير التحاليل")} className="btn-primary w-full sm:w-auto mt-2 disabled:opacity-50">{loading ? "⏳ جاري التفسير..." : "🧬 فسّر النتائج"}</button>
+                  <OcrUpload mode="lab" label="📸 ارفع صورة التحليل" value={labText} onChange={setLabText} onLabData={setLabStructured} placeholder="أو اكتب النتائج: Hb 8.5, WBC 12, Creatinine 1.8..." />
+                  <button disabled={loading || !labText.trim()} onClick={()=>callApi("/api/lab",{patient, text:labText, structuredLabs: labStructured},"🩸 تفسير التحاليل")} className="btn-primary w-full sm:w-auto mt-2 disabled:opacity-50">{loading ? "⏳ جاري التفسير..." : "🧬 فسّر النتائج"}</button>
                 </div>
               )}
             </div>

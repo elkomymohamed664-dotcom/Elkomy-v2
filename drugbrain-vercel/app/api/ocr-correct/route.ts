@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { askGroq } from "@/lib/groq";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 35;
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,20 +14,32 @@ export async function POST(req: NextRequest) {
     const isLab = type === "lab";
 
     const prompt = isLab
-      ? `أنت أخصائي تحاليل. هذا نص OCR بايظ من تقرير تحاليل:
+      ? `أنت أخصائي تحاليل مخبرية خبير OCR. هذا نص مستخرج من تقرير تحاليل (قد يكون فيه أخطاء OCR):
 
 """
-${text.slice(0, 3500)}
+${text.slice(0, 4000)}
 """
 
-صحّح الأرقام والأسماء وتوقع التحاليل الناقصة. رجّع JSON فقط:
+مهمتك: صحح الأخطاء بدقة عالية، خاصة الأرقام والوحدات.
+
+قواعد:
+- الأرقام: تأكد أن 12.5 لا تصبح 125، و 8.5 لا تصبح 85. الفاصلة العشرية مهمة جداً.
+- حوّل الأرقام العربية ٠١٢٣٤٥٦٧٨٩ إلى 0123456789
+- أسماء التحاليل: صحح مثل Hemoglobin/HGB/Hb, WBC, RBC, Platelets, Creatinine, Urea, ALT, AST, Glucose, HbA1c
+- الوحدات: g/dL, mg/dL, x10^3/µL, mmol/L, U/L, %
+
+أرجع JSON فقط:
 {
-  "correctedText": "النص المصحح بصيغة 'التحليل: القيمة الوحدة (الطبيعي: ...)' لكل تحليل",
+  "correctedText": "النص المصحح منسق: 'التحليل: القيمة الوحدة (الطبيعي: X-Y) [الحالة]' لكل سطر",
   "extractedLabs": [
-    {"test": "الاسم الإنجليزي", "value": "القيمة", "unit": "الوحدة", "reference": "الطبيعي", "flag": "مرتفع/منخفض/طبيعي"}
+    {"test": "Hemoglobin", "arabicName": "هيموجلوبين", "value": "10.2", "unit": "g/dL", "reference": "12.0-16.0", "flag": "منخفض", "confidence": "عالي"}
   ],
-  "warnings": []
-}`
+  "summary": "ملخص: X تحليل، Y غير طبيعي",
+  "confidence": "عالي/متوسط/منخفض",
+  "warnings": ["ملاحظات"]
+}
+
+flag يكون: طبيعي/مرتفع/منخفض/حرج (حرج فقط لو القيمة خطيرة جداً)`
       : `أنت خبير روشتات خطها وحش. هذا نص OCR بايظ:
 
 """
@@ -38,7 +50,7 @@ ${text.slice(0, 3500)}
 {
   "correctedText": "النص المصحح",
   "predictedDrugs": [
-    {"name": "الاسم العلمي", "confidence": "عالي/متوسط/منخفض", "dose": "الجرعة", "reason": "ليه"}
+    {"name": "الاسم العلمي", "arabicName": "العربي", "confidence": "عالي/متوسط/منخفض", "dose": "الجرعة", "frequency": "التكرار", "reason": "ليه"}
   ],
   "warnings": []
 }`;
@@ -47,7 +59,10 @@ ${text.slice(0, 3500)}
     let parsed: any = null;
     try {
       const m = result.text.match(/\{[\s\S]*\}/);
-      if (m) parsed = JSON.parse(m[0]);
+      if (m) {
+        let cleaned = m[0].replace(/,\s*([}\]])/g, "$1");
+        parsed = JSON.parse(cleaned);
+      }
     } catch {}
     return NextResponse.json({ raw: result.text, warning: result.warning, parsed, model: result.model });
   } catch (e: any) {

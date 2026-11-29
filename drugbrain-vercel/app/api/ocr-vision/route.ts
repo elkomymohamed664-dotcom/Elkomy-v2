@@ -1,34 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 const VISION_MODELS = [
   "meta-llama/llama-4-maverick-17b-128e-instruct",
   "meta-llama/llama-4-scout-17b-16e-instruct",
 ];
 
-export async function POST(req: NextRequest) {
-  try {
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: "GROQ_API_KEY مش موجود" }, { status: 500 });
-
-    const form = await req.formData();
-    const file = form.get("image") as File | null;
-    const rawText = form.get("text") as string | null;
-
-    // Mode 1: Image via Vision
-    if (file && file.size > 0) {
-      if (file.size > 8 * 1024 * 1024) {
-        return NextResponse.json({ error: "الصورة كبيرة جداً (أقصى 8MB)" }, { status: 400 });
-      }
-
-      const arrayBuffer = await file.arrayBuffer();
-      const base64 = Buffer.from(arrayBuffer).toString("base64");
-      const mime = file.type || "image/jpeg";
-      const dataUrl = `data:${mime};base64,${base64}`;
-
-      const prompt = `أنت صيدلي خبير في قراءة روشتات خط اليد العربي والإنجليزي الوحش جداً.
+const PROMPTS = {
+  rx: `أنت صيدلي خبير في قراءة روشتات خط اليد العربي والإنجليزي الوحش جداً.
 هذه صورة روشتة. اقرأها بحذر شديد:
 
 المطلوب JSON فقط (بدون أي كلام خارجه):
@@ -42,11 +23,77 @@ export async function POST(req: NextRequest) {
   "warnings": ["ملاحظات لو جزء غير مقروء"]
 }
 
-مهم: حتى لو الخط بايظ خالص، حاول تتوقع. لا تترك predictedDrugs فارغ إلا لو الصورة فعلاً لا تحتوي على أي دواء.`;
+مهم: حتى لو الخط بايظ خالص، حاول تتوقع. لا تترك predictedDrugs فارغ إلا لو الصورة فعلاً لا تحتوي على أي دواء.`,
+
+  lab: `أنت أخصائي تحاليل طبية خبير + خبير OCR دقيق جداً. هذه صورة تقرير تحاليل مخبرية (قد تكون مطبوعة أو مصورة بكاميرا).
+
+مهمتك: استخراج كل التحاليل بدقة عالية جداً — الأرقام يجب أن تكون صحيحة 100%.
+
+قواعد ذهبية:
+- اقرأ كل صف في الجدول بدقة. لا تفوّت أي تحليل ظاهر في الصورة.
+- الأرقام: انتبه للفاصلة العشرية (12.5 ≠ 125). لو القيمة 12.5 اكتبها 12.5 بالضبط. حوّل الأرقام العربية ٠١٢٣٤٥٦٧٨٩ إلى 0123456789.
+- الوحدات: استخرجها كما هي (g/dL, mg/dL, x10^3/µL, %, fL, mmol/L, ...) — لو غير واضحة اتركها فارغة.
+- المرجع الطبيعي: انسخه كما هو مكتوب في الصورة (مثال: 4.5-11.0 أو 12-16). لو غير موجود ضع null.
+- الحالة flag: حددها بناءً على المرجع الظاهر أو المرجع الطبي المعروف:
+  - "مرتفع" لو أعلى من المرجع
+  - "منخفض" لو أقل من المرجع
+  - "طبيعي" لو داخل المرجع
+  - "حرج" لو خارج المرجع بشكل خطير (مثال: Hgb <7 أو >18، K+ <2.5 أو >6.5، Creatinine >3)
+- لو الصورة مقصوصة أو ضبابية، استخرج ما تستطيع واذكر ذلك في warnings.
+- لا تخترع تحاليل غير موجودة في الصورة.
+
+أرجع JSON فقط (بدون أي كلام خارجه) بهذا الشكل:
+{
+  "transcribedText": "النص الحرفي الكامل للتحاليل كما في الصورة (جدول)",
+  "correctedText": "النص المنسق: كل سطر = 'التحليل: القيمة الوحدة (الطبيعي: X-Y) [الحالة]'",
+  "extractedLabs": [
+    {
+      "test": "Hemoglobin",
+      "arabicName": "هيموجلوبين",
+      "value": "10.2",
+      "unit": "g/dL",
+      "reference": "12.0-16.0",
+      "flag": "منخفض",
+      "confidence": "عالي"
+    }
+  ],
+  "summary": "ملخص سريع: كم تحليل، كم غير طبيعي",
+  "confidence": "عالي/متوسط/منخفض",
+  "warnings": ["لو أي تحليل غير واضح"]
+}
+
+انتبه: value يجب أن تكون رقمية فقط (مع نقطة عشرية إن وجدت). لا تضع وحدة داخل value.`,
+};
+
+export async function POST(req: NextRequest) {
+  try {
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) return NextResponse.json({ error: "GROQ_API_KEY مش موجود" }, { status: 500 });
+
+    const form = await req.formData();
+    const file = form.get("image") as File | null;
+    const rawText = form.get("text") as string | null;
+    const typeParam = (form.get("type") as string) || (form.get("mode") as string) || "rx";
+    const isLab = typeParam === "lab";
+
+    // Mode 1: Image via Vision
+    if (file && file.size > 0) {
+      if (file.size > 8 * 1024 * 1024) {
+        return NextResponse.json({ error: "الصورة كبيرة جداً (أقصى 8MB) — صغّرها أو قصّها" }, { status: 400 });
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = Buffer.from(arrayBuffer).toString("base64");
+      const mime = file.type || "image/jpeg";
+      const dataUrl = `data:${mime};base64,${base64}`;
+
+      const prompt = isLab ? PROMPTS.lab : PROMPTS.rx;
 
       let lastErr = "";
       for (const model of VISION_MODELS) {
         try {
+          const controller = new AbortController();
+          const tm = setTimeout(() => controller.abort(), 35000);
           const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
             headers: {
@@ -55,8 +102,8 @@ export async function POST(req: NextRequest) {
             },
             body: JSON.stringify({
               model,
-              temperature: 0.1,
-              max_tokens: 2000,
+              temperature: isLab ? 0.05 : 0.1,
+              max_tokens: isLab ? 3500 : 2000,
               messages: [
                 {
                   role: "user",
@@ -67,47 +114,95 @@ export async function POST(req: NextRequest) {
                 },
               ],
             }),
+            signal: controller.signal,
           });
+          clearTimeout(tm);
 
           if (!res.ok) {
             lastErr = await res.text();
-            if (/model|not_found|decommissioned/i.test(lastErr)) continue;
-            throw new Error(`Groq Vision ${res.status}: ${lastErr.slice(0, 400)}`);
+            if (/model|not_found|decommissioned|does not exist/i.test(lastErr)) continue;
+            throw new Error(`Groq Vision ${res.status}: ${lastErr.slice(0, 500)}`);
           }
 
           const data = await res.json();
           const content: string = data?.choices?.[0]?.message?.content ?? "";
-          // Extract JSON
+
+          // Extract JSON - try multiple strategies
           let parsed: any = null;
-          try {
-            const m = content.match(/\{[\s\S]*\}/);
-            if (m) parsed = JSON.parse(m[0]);
-          } catch {}
+          const jsonCandidates: string[] = [];
+
+          // Strategy 1: direct JSON object
+          const directMatch = content.match(/\{[\s\S]*\}/);
+          if (directMatch) jsonCandidates.push(directMatch[0]);
+
+          // Strategy 2: code block
+          const codeBlock = content.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+          if (codeBlock) jsonCandidates.push(codeBlock[1]);
+
+          for (const candidate of jsonCandidates) {
+            try {
+              // Clean common issues: trailing commas, etc.
+              let cleaned = candidate.replace(/,\s*([}\]])/g, "$1");
+              parsed = JSON.parse(cleaned);
+              if (parsed) break;
+            } catch {}
+          }
+
+          // Fallback: if no JSON parsed, wrap raw content
+          if (!parsed) {
+            parsed = isLab
+              ? { transcribedText: content, correctedText: content, extractedLabs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON - عرض النص الخام"], summary: "" }
+              : { transcribedText: content, correctedText: content, predictedDrugs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON"] };
+          }
+
+          // Validate lab extraction quality
+          if (isLab && parsed.extractedLabs) {
+            // Ensure numeric values are clean
+            parsed.extractedLabs = parsed.extractedLabs.map((lab: any) => {
+              let val = String(lab.value ?? "").trim();
+              // Convert Arabic numerals
+              val = val.replace(/[٠-٩]/g, (d: string) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+              // Fix common OCR errors: O -> 0, l -> 1 etc only in numeric context
+              if (/^[\d.,Ool\s]+$/.test(val)) {
+                val = val.replace(/O/g, "0").replace(/o/g, "0").replace(/l/g, "1").replace(/\s/g, "");
+              }
+              // Ensure decimal separator is dot
+              val = val.replace(",", ".");
+              return { ...lab, value: val };
+            });
+          }
 
           return NextResponse.json({
             ok: true,
             model,
+            type: isLab ? "lab" : "rx",
             raw: content,
             parsed,
             transcribedText: parsed?.transcribedText ?? content,
+            correctedText: parsed?.correctedText ?? content,
           });
         } catch (e: any) {
           lastErr = e?.message ?? String(e);
-          if (/model|not_found/i.test(lastErr)) continue;
+          if (e?.name === "AbortError") {
+            lastErr = `Timeout على ${model}`;
+            continue;
+          }
+          if (/model|not_found|decommissioned/i.test(lastErr)) continue;
+          // Network error - try next model
+          if (/fetch|network|abort|timeout/i.test(lastErr)) continue;
           throw e;
         }
       }
-      return NextResponse.json({ error: `كل موديلات Vision فشلت: ${lastErr.slice(0,600)}` }, { status: 500 });
+      return NextResponse.json({ error: `كل موديلات Vision فشلت. آخر خطأ: ${lastErr.slice(0, 800)}` }, { status: 500 });
     }
 
-    // Mode 2: Text correction fallback (for Tesseract output)
     if (rawText) {
-      return NextResponse.json({ error: "استخدم /api/ocr-correct للنصوص" }, { status: 400 });
+      return NextResponse.json({ error: "استخدم /api/ocr-correct للنصوص — هذا المسار للصور فقط" }, { status: 400 });
     }
 
-    return NextResponse.json({ error: "ابعت image أو text" }, { status: 400 });
+    return NextResponse.json({ error: "ابعت صورة (image) — الحقل المطلوب: image" }, { status: 400 });
   } catch (e: any) {
     console.error("[ocr-vision]", e);
-    return NextResponse.json({ error: e?.message ?? "خطأ داخلي" }, { status: 500 });
+    return NextResponse.json({ error: e?.message ?? "خطأ داخلي في قراءة الصورة" }, { status: 500 });
   }
 }
