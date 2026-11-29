@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#081e1f">
-  <meta name="description" content="إصدارات التوعية النباتية من كلية الصيدلة بجامعة المنصورة الأهلية: دليل المريض ومرجع أكاديمي كامل.">
-  <title>الإصدارات العلمية | كلية الصيدلة - جامعة المنصورة الأهلية</title>
-  <link rel="stylesheet" href="assets/portal.css">
+  <meta name="description" content="منصة تفاعلية من كلية الصيدلة بجامعة المنصورة الأهلية لاستكشاف الزنجبيل والنعناع والسيكران ومطالعة دليل المريض والمرجع الأكاديمي.">
+  <title>منصة النباتات الطبية | PHYTO MOTION</title>
+  <link rel="stylesheet" href="assets/portal.css?v=4">
+  <link rel="stylesheet" href="assets/garden.css?v=10">
+  <script src="assets/garden.js?v=13" defer></script>
 </head>
 <body>
 <header class="site-header">
@@ -26,14 +28,39 @@
       <svg class="program-mark" viewBox="0 0 43 50" aria-hidden="true"><path d="M21.5 46V18M21.5 34C6 35 5 19 5 19c13-1 18 7 16.5 15ZM21.5 26C37 27 38 10 38 10c-13-1-18 8-16.5 16ZM21.5 18C11 16 14 3 14 3c10 2 11 9 7.5 15Z"/><path d="m10 24 11.5 10M33 15 21.5 26M8 45h27"/></svg>
       <span><strong>PHYTO MOTION</strong><small>نشاط العلاج بالنباتات الطبية</small></span>
     </a>
+    <nav class="site-nav" aria-label="التنقل الرئيسي">
+      <a href="#home">الرئيسية</a>
+      <a href="#plants">استكشف النباتات</a>
+      <a href="#booklets">الكتيّبات</a>
+      <a href="#team">فريق العمل</a>
+      <a href="#contact">تواصل</a>
+    </nav>
   </div>
 </header>
 <main class="wrap">
-  <section class="hero" aria-labelledby="hero-title">
-    <p class="eyebrow">إصدارات علمية وتوعوية</p>
-    <h1 id="hero-title">أمان النباتات الطبية<br><em>في السفر والحركة</em></h1>
-    <p class="hero-copy">إصداران متكاملان من نشاط العلاج بالنباتات الطبية: دليل إرشادي للمريض والزائر، ومرجع أكاديمي للطبيب والصيدلي.</p>
-    <div class="hero-rule"><span></span><p>كلية الصيدلة · جامعة المنصورة الأهلية</p><span></span></div>
+  <section class="hero" id="home" aria-labelledby="hero-title">
+    <div class="hero-layout">
+      <div class="hero-copy-column">
+        <p class="eyebrow">كلية الصيدلة · قسم العقاقير</p>
+        <h1 id="hero-title">النباتات الطبية<br><em>في السفر والحركة</em></h1>
+        <p class="hero-copy">اكتشف الزنجبيل والنعناع والسيكران، واختر دليلك للتعلّم.</p>
+        <div class="hero-actions"><a class="hero-primary" href="#booklets">ابدأ التعلّم <span aria-hidden="true">←</span></a><a class="hero-secondary" href="#booklets">تصفّح الكتيّبات</a></div>
+      </div>
+      <div class="hero-visual" id="plants" aria-label="نباتات طبية ثلاثية الأبعاد تتحرك في شريط">
+        <div class="hero-visual-heading"><span class="eyebrow">صور واقعية لثلاثة نباتات طبية</span><span class="hero-live"><i></i> استكشف</span></div>
+        <div class="hero-3d-stage" role="img" aria-label="صور نباتية واقعية للزنجبيل والنعناع والسيكران في شريط متحرك">
+          <div class="hero-plant-track">
+            <img class="hero-plant-photo" src="assets/garden-ginger-cutout.webp?v=1" alt="" fetchpriority="high">
+            <img class="hero-plant-photo" src="assets/garden-peppermint-cutout.webp?v=1" alt="" fetchpriority="high">
+            <img class="hero-plant-photo" src="assets/garden-henbane-cutout.webp?v=1" alt="" fetchpriority="high">
+            <img class="hero-plant-photo hero-plant-photo--duplicate" src="assets/garden-ginger-cutout.webp?v=1" alt="" aria-hidden="true">
+            <img class="hero-plant-photo hero-plant-photo--duplicate" src="assets/garden-peppermint-cutout.webp?v=1" alt="" aria-hidden="true">
+            <img class="hero-plant-photo hero-plant-photo--duplicate" src="assets/garden-henbane-cutout.webp?v=1" alt="" aria-hidden="true">
+          </div>
+        </div>
+        <div class="hero-ticker-labels" aria-hidden="true"><span>الزنجبيل <small>GINGER</small></span><span>النعناع <small>MINT</small></span><span>السيكران <small>HENBANE</small></span></div>
+      </div>
+    </div>
   </section>
 
   <section class="welcome-audio" aria-labelledby="welcome-audio-title">
@@ -46,7 +73,9 @@
     <p class="welcome-audio-status" id="welcome-audio-status" role="status" aria-live="polite">قد يمنع المتصفح التشغيل التلقائي للصوت؛ إذا لم تسمع الإرشاد، اضغط «استمع إلى الإرشاد».</p>
   </section>
 
-  <section class="book-grid" aria-label="اختيار الإصدار">
+  <section class="booklets-section" id="booklets" aria-labelledby="booklets-title">
+    <div class="section-heading"><div><p class="eyebrow">مساران للتعلّم</p><h2 id="booklets-title">اختر الإصدار المناسب لك</h2></div><span>ابدأ من الأساسيات أو انتقل إلى المرجع الأكاديمي.</span></div>
+  <div class="book-grid">
     <a class="book-card patient" href="patient-book.html" aria-label="قراءة دليل المريض والزائر، ٨ صفحات كاملة">
       <span class="cover-frame"><img src="assets/patient-pages/page-01.jpg" alt="غلاف دليل الاستخدام الآمن للأعشاب في دوار السفر والحركة" width="1192" height="1686" fetchpriority="high"></span>
       <span class="book-copy">
@@ -68,9 +97,10 @@
         <span class="book-open">قراءة المرجع <b aria-hidden="true">←</b></span>
       </span>
     </a>
+  </div>
   </section>
 
-  <section class="contributors" aria-labelledby="contributors-title">
+  <section class="contributors" id="team" aria-labelledby="contributors-title">
     <div class="contributors-heading">
       <div>
         <p class="eyebrow">فريق العمل والإشراف</p>
@@ -115,7 +145,7 @@
     </div>
   </section>
 
-  <section class="contact-section" aria-labelledby="contact-title">
+  <section class="contact-section" id="contact" aria-labelledby="contact-title">
     <div class="contact-copy">
       <p class="eyebrow">تواصل معنا</p>
       <h2 id="contact-title">يسعدنا استقبال استفسارك</h2>
