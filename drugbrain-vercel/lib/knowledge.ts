@@ -14,18 +14,45 @@ const STOPWORDS = new Set([
   "من", "في", "على", "إلى", "عن", "مع", "ما", "هو", "هي", "كان",
 ]);
 
+// ترجمة كلمات عربية شائعة للإنجليزية عشان البحث في الكتب الإنجليزية
+const AR_MAP: Record<string, string> = {
+  "بنادول": "paracetamol acetaminophen",
+  "بندول": "paracetamol",
+  "باراسيتامول": "paracetamol",
+  "اسبرين": "aspirin",
+  "وارفارين": "warfarin",
+  "هيبارين": "heparin",
+  "بروفين": "ibuprofen",
+  "اموكسيسيلين": "amoxicillin",
+  "بنسلين": "penicillin",
+  "انسولين": "insulin",
+  "جرعة": "dose dosage",
+  "تفاعل": "interaction",
+  "تعارض": "interaction",
+  "تحليل": "lab test",
+  "تحاليل": "lab test",
+  "روشتة": "prescription",
+  "دواء": "drug",
+  "أدوية": "drug",
+};
+
+function expandArabicQuery(text: string): string {
+  let expanded = text;
+  for (const [ar, en] of Object.entries(AR_MAP)) {
+    if (text.includes(ar)) expanded += " " + en;
+  }
+  return expanded;
+}
+
 function tokenize(text: string): string[] {
-  return text
+  const expanded = expandArabicQuery(text);
+  return expanded
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .split(/\s+/)
     .filter((w) => w.length > 2 && !STOPWORDS.has(w));
 }
 
-/**
- * بحث بسيط بالكلمات المفتاحية في قاعدة الكتب (بديل خفيف لـ FAISS على Vercel).
- * يرجع أفضل 3 مقاطع مع المصدر.
- */
 export function searchKnowledge(query: string, topK = 3): { source: string; text: string }[] {
   const qTokens = tokenize(query);
   if (!qTokens.length) return [];
@@ -34,7 +61,6 @@ export function searchKnowledge(query: string, topK = 3): { source: string; text
     const lower = chunk.text.toLowerCase();
     let score = 0;
     for (const tok of qTokens) {
-      // تكرار الكلمة
       let idx = 0;
       while (true) {
         const found = lower.indexOf(tok, idx);
@@ -42,7 +68,6 @@ export function searchKnowledge(query: string, topK = 3): { source: string; text
         score += 2;
         idx = found + tok.length;
       }
-      // كلمة كاملة في العنوان/بداية المقطع = وزن أعلى
       if (lower.startsWith(tok)) score += 3;
     }
     return { chunk, score };

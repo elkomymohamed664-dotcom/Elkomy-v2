@@ -1,7 +1,7 @@
 import { buildContext } from "./knowledge";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "llama-3.3-70b-versatile";
+const MODELS = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama-3.1-8b-instant"];
 
 export interface Patient {
   gender: string;
@@ -61,29 +61,36 @@ export async function askGroq(
 
   const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}${contextBlock}\nالسؤال: ${query}`;
 
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.1,
-      max_tokens: 2048,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Groq API error (${res.status}): ${errText.slice(0, 300)}`);
+  let lastErr = "";
+  for (const model of MODELS) {
+    const res = await fetch(GROQ_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        max_tokens: 2048,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text: string = data?.choices?.[0]?.message?.content ?? "مفيش رد من النموذج.";
+      return { text, warning: isWarning(text) };
+    }
+    lastErr = await res.text();
+    // لو decommissioned/model_not_found جرّب الموديل اللي بعده
+    const isRetryable = res.status === 404 || res.status === 400 || lastErr.includes("model") || lastErr.includes("decommissioned");
+    if (!isRetryable) {
+      throw new Error(`Groq API error (${res.status}) على ${model}: ${lastErr.slice(0, 400)}`);
+    }
+    // else continue to next model
   }
-
-  const data = await res.json();
-  const text: string = data?.choices?.[0]?.message?.content ?? "مفيش رد من النموذج.";
-  return { text, warning: isWarning(text) };
+  throw new Error(`كل موديلات Groq فشلت. آخر خطأ: ${lastErr.slice(0, 600)}`);
 }
