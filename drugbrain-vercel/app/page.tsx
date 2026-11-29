@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
+import OcrUpload from "@/components/OcrUpload";
 import { ageCategory, type Patient } from "@/lib/groq";
 
 type Tab = "rx" | "chat" | "interactions" | "lab";
@@ -190,15 +191,11 @@ export default function Home() {
             {tab === "rx" && (
               <>
                 <h2 className="font-bold mb-3">👁️ تحليل الروشتات</h2>
-                <p className="text-sm text-gray-400 mb-3">
-                  اكتب نص الروشتة (نسخة Vercel من غير OCR ثقيل — اكتب النص مباشرة).
-                </p>
-                <textarea
+                <OcrUpload
+                  label="📸 ارفع صورة الروشتة (OCR في المتصفح)"
                   value={rxText}
-                  onChange={(e) => setRxText(e.target.value)}
+                  onChange={setRxText}
                   placeholder="مثال: Panadol 500mg 3 مرات يومياً، Amoxicillin 250mg كل 8 ساعات..."
-                  rows={5}
-                  className="w-full bg-white/10 rounded-lg px-3 py-3 mb-3"
                 />
                 <button
                   disabled={loading || !rxText.trim()}
@@ -233,12 +230,11 @@ export default function Home() {
             {tab === "lab" && (
               <>
                 <h2 className="font-bold mb-3">🩸 تحليل نتائج التحاليل</h2>
-                <textarea
+                <OcrUpload
+                  label="📸 ارفع صورة التحليل (OCR في المتصفح)"
                   value={labText}
-                  onChange={(e) => setLabText(e.target.value)}
+                  onChange={setLabText}
                   placeholder="مثال: Hb 8.5, WBC 12, Platelets 150, Creatinine 1.8..."
-                  rows={5}
-                  className="w-full bg-white/10 rounded-lg px-3 py-3 mb-3"
                 />
                 <button
                   disabled={loading || !labText.trim()}
