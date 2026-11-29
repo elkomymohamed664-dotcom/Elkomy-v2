@@ -199,7 +199,7 @@ export default function Home() {
               {tab==="lab" && (
                 <div className="animate-fadeIn">
                   <h2 className="font-black">🩸 تحليل التحاليل</h2>
-                  <OcrUpload label="📸 ارفع صورة التحليل" value={labText} onChange={setLabText} placeholder="أو اكتب النتائج: Hb 8.5, WBC 12, Creatinine 1.8..." />
+                  <OcrUpload mode="lab" label="📸 ارفع صورة التحليل" value={labText} onChange={setLabText} placeholder="أو اكتب النتائج: Hb 8.5, WBC 12, Creatinine 1.8..." />
                   <button disabled={loading || !labText.trim()} onClick={()=>callApi("/api/lab",{patient, text:labText},"🩸 تفسير التحاليل")} className="btn-primary w-full sm:w-auto mt-2 disabled:opacity-50">{loading ? "⏳ جاري التفسير..." : "🧬 فسّر النتائج"}</button>
                 </div>
               )}
