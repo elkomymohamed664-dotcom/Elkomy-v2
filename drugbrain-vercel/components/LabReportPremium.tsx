@@ -43,7 +43,7 @@ function getFlagMeta(flag: string) {
       label: "حرج",
       shortLabel: "حرج",
       dot: "bg-rose-500",
-      pill: "bg-rose-500 text-white shadow-[0_2px_10px_rgba(244,63,94,0.35)] ring-1 ring-rose-400",
+      pill: "bg-rose-500 text-white shadow-md ring-1 ring-rose-400",
       row: "bg-rose-500/[0.06] hover:bg-rose-500/[0.09]",
       leftBorder: "border-r-rose-500",
       icon: "●",
@@ -55,7 +55,7 @@ function getFlagMeta(flag: string) {
       label: "مرتفع",
       shortLabel: "↑ مرتفع",
       dot: "bg-red-500",
-      pill: "bg-red-500 text-white shadow-[0_2px_8px_rgba(239,68,68,0.3)] ring-1 ring-red-400",
+      pill: "bg-red-500 text-white shadow-md ring-1 ring-red-400",
       row: "bg-red-500/[0.05] hover:bg-red-500/[0.08]",
       leftBorder: "border-r-red-500",
       icon: "▲",
@@ -67,7 +67,7 @@ function getFlagMeta(flag: string) {
       label: "منخفض",
       shortLabel: "↓ منخفض",
       dot: "bg-amber-500",
-      pill: "bg-amber-400 text-zinc-900 shadow-[0_2px_8px_rgba(251,146,60,0.25)] ring-1 ring-amber-300",
+      pill: "bg-amber-400 text-zinc-900 shadow-md ring-1 ring-amber-300",
       row: "bg-amber-500/[0.06] hover:bg-amber-500/[0.09]",
       leftBorder: "border-r-amber-400",
       icon: "▼",
@@ -78,7 +78,7 @@ function getFlagMeta(flag: string) {
     label: "طبيعي",
     shortLabel: "طبيعي",
     dot: "bg-emerald-500",
-    pill: "bg-emerald-500 text-white ring-1 ring-emerald-400 shadow-[0_1px_6px_rgba(16,185,129,0.25)]",
+    pill: "bg-emerald-500 text-white ring-1 ring-emerald-400 shadow-sm",
     row: "hover:bg-white/[0.03]",
     leftBorder: "border-r-emerald-500/40",
     icon: "✓",
@@ -109,7 +109,7 @@ function MiniGauge({ value, refRange }: { value: string; refRange: string | unde
   const isHigh = numVal > max;
 
   return (
-    <div className="w-full max-w-[160px] mx-auto">
+    <div className="w-full max-w-40 mx-auto">
       <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden relative flex">
         {/* Normal zone */}
         <div
@@ -180,9 +180,9 @@ export default function LabReportPremium({ labs, summary, warnings, confidence, 
   }
 
   return (
-    <div className="mt-4 overflow-hidden rounded-[20px] border border-white/10 bg-[#0f0f1e] shadow-[0_8px_40px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.05)_inset] animate-fadeIn">
+    <div className="mt-4 overflow-hidden rounded-3xl border border-white/10 bg-zinc-900 shadow-xl lab-premium-print animate-fadeIn">
       {/* Top accent line */}
-      <div className="h-[3px] w-full bg-gradient-to-r from-violet-600 via-cyan-500 to-emerald-500" />
+      <div className="h-1 w-full bg-gradient-to-r from-violet-600 via-cyan-500 to-emerald-500" />
 
       {/* Header — Medical report style */}
       <div className="px-4 sm:px-6 pt-5 pb-4 bg-gradient-to-b from-white/[0.06] to-transparent border-b border-white/5">
@@ -283,7 +283,7 @@ export default function LabReportPremium({ labs, summary, warnings, confidence, 
           </div>
 
           {/* Critical */}
-          <div className={`rounded-2xl border p-3.5 backdrop-blur ${stats.c > 0 ? "bg-rose-500/[0.10] border-rose-500/30 shadow-[0_0_20px_rgba(244,63,94,0.12)]" : "bg-white/[0.04] border-white/10"}`}>
+          <div className={`rounded-2xl border p-3.5 backdrop-blur ${stats.c > 0 ? "bg-rose-500/[0.10] border-rose-500/30 shadow-lg" : "bg-white/[0.04] border-white/10"}`}>
             <div className="flex items-center justify-between">
               <span className={`text-[10px] font-bold tracking-widest uppercase ${stats.c > 0 ? "text-rose-300" : "text-white/40"}`}>حرج</span>
               <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs ${stats.c > 0 ? "bg-rose-500 text-white shadow animate-pulse" : "bg-white/10 text-white/30"}`}>●</span>
@@ -344,8 +344,8 @@ export default function LabReportPremium({ labs, summary, warnings, confidence, 
       )}
 
       {/* Premium Table */}
-      <div className="p-3 sm:p-4 bg-[#0f0f1e]">
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] shadow-[0_4px_24px_rgba(0,0,0,0.2)]">
+      <div className="p-3 sm:p-4 bg-zinc-900">
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] shadow-lg">
           {/* Table header legend */}
           <div className="hidden sm:flex items-center justify-between px-4 py-2.5 bg-white/[0.03] border-b border-white/5 text-[11px]">
             <span className="font-bold text-white/50 tracking-wide">جدول النتائج التفصيلي — اضغط على القيمة للتعديل</span>
@@ -377,12 +377,12 @@ export default function LabReportPremium({ labs, summary, warnings, confidence, 
                   return (
                     <tr
                       key={idx}
-                      className={`group transition-colors border-r-[3px] ${meta.leftBorder} ${meta.row}`}
+                      className={`group transition-colors border-r-4 ${meta.leftBorder} ${meta.row}`}
                     >
                       {/* Test name */}
                       <td className="px-4 py-3.5 text-right min-w-[160px]">
                         <div className="flex items-center gap-2.5">
-                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${meta.dot} ${meta.key === "critical" ? "animate-pulse shadow-[0_0_6px_currentColor]" : ""}`} />
+                          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${meta.dot} ${meta.key === "critical" ? "animate-pulse shadow-sm" : ""}`} />
                           <div className="min-w-0">
                             <div className="font-black text-[13px] text-white leading-none truncate">{lab.test}</div>
                             {lab.arabicName && <div className="text-[11px] text-white/40 leading-none mt-1 truncate">{lab.arabicName}</div>}
