@@ -111,6 +111,10 @@ body {
   .prose-dark h1, .prose-dark h2, .prose-dark h3, .prose-dark strong { color: #4f46e5 !important; }
   .prose-dark table { border-color: #e5e7eb !important; }
   .prose-dark thead th { background: #ede9fe !important; color: #4c1d95 !important; }
+  /* Premium lab report print */
+  [class*=\"rounded-\\[20px\\]\"] { background: white !important; border: 1px solid #e5e7eb !important; box-shadow: none !important; }
+  [class*=\"rounded-\\[20px\\]\"] * { color: #111 !important; }
+  [class*=\"bg-gradient-to-r from-zinc\"] { background: #f4f4f5 !important; }
 }
 .toast-enter { animation: toastIn 0.3s ease; }
 @keyframes toastIn { from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)} }

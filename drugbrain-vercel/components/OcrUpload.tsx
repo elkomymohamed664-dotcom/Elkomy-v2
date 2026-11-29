@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useCallback } from "react";
+import LabReportPremium from "./LabReportPremium";
 
 interface Props {
   label: string;
@@ -29,6 +30,7 @@ function flagStyle(flag:string){
   if(/منخفض|low/i.test(f)) return { row:"bg-amber-500/12 border-r-4 border-r-amber-400 hover:bg-amber-500/15", badge:"bg-amber-400 text-black shadow-md border border-amber-300", icon:"🔻" };
   return { row:"bg-emerald-500/8 border-r-4 border-r-emerald-500/60", badge:"bg-emerald-500 text-white border border-emerald-400", icon:"✅" };
 }
+
 
 export default function OcrUpload({ label, value, onChange, placeholder, mode="rx", onLabData }: Props) {
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -204,76 +206,25 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       )}
       {!ocrBusy && ocrStatus && <div className={`text-sm mt-3 rounded-xl px-3 py-2.5 border leading-relaxed ${visionRx||visionLab ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-200" : "bg-white/[0.04] border-white/10"}`}>{ocrStatus}</div>}
 
-      {/* Lab extracted table - HIGHLIGHTED with quality */}
-      {isLab && visionLab && visionLab.extractedLabs?.length>0 && (()=> {
-        return (
-        <div className={`mt-3 rounded-xl p-3 sm:p-4 border-2 transition-all ${labCounts && labCounts.abnormal>0 ? "bg-gradient-to-br from-red-500/10 via-amber-500/5 to-transparent border-red-500/30 shadow-[0_0_24px_rgba(239,68,68,0.15)]" : "bg-emerald-500/5 border-emerald-500/20"}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-black text-sm flex items-center gap-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${labCounts && labCounts.abnormal>0 ? "bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]" : "bg-emerald-500"}`} />
-              <span className={labCounts && labCounts.abnormal>0 ? "text-red-300" : "text-emerald-300"}>🧪 التحاليل المستخرجة</span>
-            </span>
-            {engine==="vision" && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">Vision AI • عالي الدقة</span>}
-            {quality && <span className="text-[10px] bg-black/30 border border-white/10 px-2 py-0.5 rounded-full text-white/60">ثقة {quality.avgConf}</span>}
-            {labCounts && labCounts.abnormal>0 ? (
-              <span className="text-[11px] bg-red-500 text-white px-3 py-1 rounded-full font-black animate-pulse shadow-lg">⚠️ {labCounts.abnormal} غير طبيعي</span>
-            ) : (
-              <span className="text-[11px] bg-emerald-500 text-white px-3 py-1 rounded-full font-black">✅ كل القيم طبيعية</span>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 mt-2.5 text-[11px] font-bold">
-            <span className="bg-red-500 text-white px-2.5 py-1 rounded-full flex items-center gap-1 shadow">🔴 مرتفع/حرج {labCounts?.h || labCounts?.c ? `(${ (labCounts?.h||0)+(labCounts?.c||0)})`:""}</span>
-            <span className="bg-amber-400 text-black px-2.5 py-1 rounded-full flex items-center gap-1">🟡 منخفض {labCounts?.l ? `(${labCounts.l})`:""}</span>
-            <span className="bg-emerald-500 text-white px-2.5 py-1 rounded-full flex items-center gap-1">✅ طبيعي {labCounts?.n ? `(${labCounts.n})`:""}</span>
-          </div>
-
-          {visionLab.summary && <div className="text-xs text-white/60 mt-2 bg-black/20 rounded-lg px-3 py-2 border border-white/5 leading-relaxed">{visionLab.summary}</div>}
-          {visionLab.warnings && (visionLab as any).warnings?.length > 0 && (
-            <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-2">⚠️ {(visionLab as any).warnings.join(" · ")}</div>
-          )}
-
-          <div className="mt-3 overflow-hidden rounded-xl border-2 border-white/15 shadow-xl">
-            <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead><tr className="bg-gradient-to-r from-violet-600/40 to-cyan-500/30 text-white">
-                <th className="px-3 py-2.5 text-right">التحليل</th><th className="px-3 py-2.5 text-center">القيمة</th><th className="px-3 py-2.5 text-center">الوحدة</th><th className="px-3 py-2.5">الطبيعي</th><th className="px-3 py-2.5 text-center">الحالة</th></tr></thead>
-              <tbody>
-                {visionLab.extractedLabs.map((l:any,i:number)=>{
-                  const st=flagStyle(l.flag);
-                  const isAbnormal = !/طبيعي|normal/i.test(l.flag);
-                  const isLowConf = l.confidence === "منخفض";
-                  return (
-                  <tr key={i} className={`${st.row} transition-all ${isAbnormal ? "font-medium" : ""} ${isLowConf ? "opacity-80" : ""} ${i%2===0 ? "bg-white/[0.02]" : ""}`}>
-                    <td className="px-3 py-3 font-black text-white text-[13px]">{l.test} {l.arabicName && <span className="text-white/45 text-[11px] font-normal">({l.arabicName})</span>} {isLowConf && <span title="ثقة منخفضة - راجع الرقم" className="text-amber-300 text-[10px]">⚠️</span>}</td>
-                    <td className={`px-3 py-3 text-center font-mono font-black text-[15px] ${isAbnormal ? "text-white" : "text-white/90"}`}>{l.value} {isAbnormal && <span className="text-[10px] ml-1">{st.icon}</span>}</td>
-                    <td className="px-3 py-2.5 text-center text-white/50 text-[11px]">{l.unit ?? "—"}</td>
-                    <td className="px-3 py-2.5 text-white/45 text-[11px]">{l.reference ?? "—"}</td>
-                    <td className="px-3 py-2.5 text-center"><span className={`inline-flex items-center gap-1 text-[11px] px-3 py-1.5 rounded-full font-black tracking-wide ${st.badge}`}>{st.icon} {l.flag}</span></td>
-                  </tr>
-                )})}
-              </tbody>
-            </table>
-            </div>
-          </div>
-
-          {labCounts && labCounts.abnormal>0 && (
-            <div className="mt-3 bg-red-500/15 border border-red-500/30 rounded-xl px-3 py-2.5 flex gap-2 items-start">
-              <span className="text-lg leading-none">🚨</span>
-              <div className="text-xs leading-relaxed">
-                <span className="font-black text-red-300">تنبيه:</span> <span className="text-white/80">فيه {labCounts.abnormal} تحليل خارج الطبيعي — {labCounts.c>0 ? `${labCounts.c} حرج `: ""}{labCounts.h>0?`${labCounts.h} مرتفع `: ""}{labCounts.l>0?`${labCounts.l} منخفض`: ""} — راجع الطبيب فوراً.</span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex gap-2 mt-3">
-            <button onClick={()=>{ const txt=visionLab.extractedLabs.map((l:any)=>`${l.test}: ${l.value} ${l.unit ?? ""} (طبيعي: ${l.reference ?? "—"}) [${l.flag}]`).join("\n"); onChange(txt); }} className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-black py-3 rounded-xl transition shadow-lg">📋 انسخ كجدول للتحليل</button>
-            {visionLab.correctedText && <button onClick={()=>onChange(visionLab.correctedText)} className="text-xs bg-white/10 border border-white/10 px-4 py-2 rounded-full hover:bg-white/15">✨ النص الكامل</button>}
-          </div>
-          <div className="text-[11px] text-white/30 mt-2 text-center">💡 راجع الأرقام العشرية (النقطة) قبل الإرسال — اضغط على الحقل للتعديل</div>
-        </div>
-        );
-      })()}
+      {/* Premium Lab Report */}
+      {isLab && visionLab && visionLab.extractedLabs?.length>0 && (
+        <LabReportPremium
+          labs={visionLab.extractedLabs}
+          summary={visionLab.summary}
+          warnings={visionLab.warnings}
+          confidence={visionLab.confidence}
+          engine={engine}
+          quality={quality}
+          onLabsChange={(nextLabs) => {
+            setVisionLab({ ...visionLab, extractedLabs: nextLabs });
+            onLabData?.(nextLabs);
+            // sync textarea preview
+            const txt = nextLabs.map((l:any)=> `${l.test}: ${l.value} ${l.unit ?? ""} (طبيعي: ${l.reference ?? "—"}) [${l.flag}]`).join("\n");
+            onChange(txt);
+          }}
+          onCopyText={(txt) => onChange(txt)}
+        />
+      )}
 
       {/* Rx predicted drugs */}
       {!isLab && visionRx && visionRx.predictedDrugs?.length>0 && (
