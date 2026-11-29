@@ -1,3 +1,5 @@
+import { buildContext } from "./knowledge";
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "llama-3.3-70b-versatile";
 
@@ -49,9 +51,15 @@ export async function askGroq(
     ? "\nهام: اعرض الأدوية في جدول Markdown (الدواء | الجرعة | ملاحظات)."
     : "";
 
+  // سياق من الكتب (Clinical Pharmacology + Stockley's + Mosby's) — بحث بالكلمات المفتاحية
+  const bookContext = buildContext(query);
+  const contextBlock = bookContext
+    ? `\n\nالسياق من الكتب المرجعية:\n${bookContext}\n\nاعتمد على السياق ده أولاً، ولو مش كافي كمّل من معرفتك.`
+    : "";
+
   const system = `أنت DrugBrain — خبير صيدلي. أجب باللهجة المصرية العامية، مع مراعاة بيانات المريض في الجرعات والتحذيرات. لو السؤال خارج الأدوية، وضّح إنك مساعد دوائي. لا تعطِ تشخيصاً نهائياً — شجّع مراجعة الطبيب/الصيدلي.`;
 
-  const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}\nالسؤال: ${query}`;
+  const user = `بيانات المريض: ${buildPatientBlock(patient)}${tableInstr}${contextBlock}\nالسؤال: ${query}`;
 
   const res = await fetch(GROQ_URL, {
     method: "POST",
