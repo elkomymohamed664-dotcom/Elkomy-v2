@@ -1,0 +1,11 @@
+[theme]
+base = "dark"
+primaryColor = "#7f00ff"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#262730"
+
+[server]
+headless = true
+port = 8501
+enableCORS = false
+maxUploadSize = 10
