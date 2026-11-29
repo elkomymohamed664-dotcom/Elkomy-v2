@@ -4,8 +4,9 @@ import { useState } from "react";
 import ResultCard from "@/components/ResultCard";
 import OcrUpload from "@/components/OcrUpload";
 import { ageCategory, type Patient } from "@/lib/groq";
+import { DRUG_LIST, searchDrugs } from "@/lib/drugs";
 
-type Tab = "rx" | "chat" | "interactions" | "lab";
+type Tab = "drug" | "rx" | "chat" | "interactions" | "lab";
 
 const CONDITIONS = [
   "فشل كلوي",
@@ -18,13 +19,15 @@ const CONDITIONS = [
 ];
 
 export default function Home() {
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<Tab>("drug");
   const [gender, setGender] = useState("ذكر");
   const [age, setAge] = useState(30);
   const [weight, setWeight] = useState(70);
   const [conditions, setConditions] = useState<string[]>([]);
 
   const [query, setQuery] = useState("");
+  const [drugInput, setDrugInput] = useState("");
+  const [drugSuggestions, setDrugSuggestions] = useState<typeof DRUG_LIST>([]);
   const [drugs, setDrugs] = useState("");
   const [rxText, setRxText] = useState("");
   const [labText, setLabText] = useState("");
@@ -39,6 +42,11 @@ export default function Home() {
     setConditions((prev) =>
       prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]
     );
+  }
+
+  function onDrugInputChange(v: string) {
+    setDrugInput(v);
+    setDrugSuggestions(v.trim().length >= 1 ? searchDrugs(v) : []);
   }
 
   async function callApi(path: string, payload: any, title?: string) {
@@ -62,6 +70,7 @@ export default function Home() {
   }
 
   const tabs: { id: Tab; label: string }[] = [
+    { id: "drug", label: "💊 معلومات الدواء" },
     { id: "rx", label: "👁️ الروشتات" },
     { id: "chat", label: "💬 استفسار طبي" },
     { id: "interactions", label: "⚠️ التعارضات" },
@@ -168,6 +177,61 @@ export default function Home() {
           </div>
 
           <div className="glass-card p-5">
+            {tab === "drug" && (
+              <>
+                <h2 className="font-bold mb-3">💊 معلومات الدواء — اكتب اسم الدواء</h2>
+                <p className="text-sm text-gray-400 mb-3">اكتب الاسم العلمي أو التجاري (عربي أو إنجليزي) وهيظهرلك اقتراحات — دوس على الدواء أو اكتب أي اسم حتى لو مش في القائمة.</p>
+                <div className="relative">
+                  <input
+                    value={drugInput}
+                    onChange={(e) => onDrugInputChange(e.target.value)}
+                    placeholder="مثال: بنادول / Paracetamol / Amoxicillin / أسبرين"
+                    className="w-full bg-white/10 rounded-lg px-3 py-3"
+                    onKeyDown={(e) => e.key === "Enter" && drugInput.trim() && callApi("/api/drug", { patient, drug: drugInput }, `💊 ${drugInput}`)}
+                  />
+                  {drugSuggestions.length > 0 && (
+                    <div className="absolute z-10 w-full mt-1 bg-[#1e1b2e] border border-purple-500/30 rounded-lg overflow-hidden shadow-xl">
+                      {drugSuggestions.map((d) => (
+                        <button
+                          key={d.name}
+                          onClick={() => {
+                            setDrugInput(d.name);
+                            setDrugSuggestions([]);
+                            callApi("/api/drug", { patient, drug: d.name }, `💊 ${d.name}`);
+                          }}
+                          className="w-full text-right px-4 py-2 hover:bg-purple-600/30 flex justify-between items-center"
+                        >
+                          <span className="font-bold">{d.name}</span>
+                          {d.ar && <span className="text-sm text-gray-400">{d.ar}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2 mt-3 flex-wrap">
+                  <button
+                    disabled={loading || !drugInput.trim()}
+                    onClick={() => callApi("/api/drug", { patient, drug: drugInput }, `💊 ${drugInput}`)}
+                    className="bg-gradient-to-l from-purple-600 to-pink-600 text-white px-6 py-2.5 rounded-lg disabled:opacity-50"
+                  >
+                    {loading ? "⏳ جاري الجلب..." : "📖 عرض معلومات الدواء"}
+                  </button>
+                  {drugSuggestions.length === 0 && drugInput.trim().length >= 2 && (
+                    <span className="text-xs text-gray-400 self-center">مفيش اقتراح؟ دوس عرض وهيجيب معلومات أي دواء تكتبه</span>
+                  )}
+                </div>
+                {/* شريط أدوية شائعة */}
+                <div className="mt-4">
+                  <div className="text-xs text-gray-400 mb-2">جرّب بسرعة:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["Paracetamol","Aspirin","Amoxicillin","Omeprazole","Metformin","Atorvastatin","Amlodipine","Salbutamol"].map(n => (
+                      <button key={n} onClick={() => { setDrugInput(n); callApi("/api/drug", { patient, drug: n }, `💊 ${n}`); }} className="text-xs bg-white/10 hover:bg-purple-600/40 px-3 py-1.5 rounded-full">{n}</button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             {tab === "chat" && (
               <>
                 <h2 className="font-bold mb-3">💬 اسأل عن أي دواء أو حالة</h2>
