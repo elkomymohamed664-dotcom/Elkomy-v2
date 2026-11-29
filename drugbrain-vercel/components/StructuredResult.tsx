@@ -112,7 +112,17 @@ export default function StructuredResult({ text, warning, title, patientBadge }:
                 {sec.variant==="danger" && <span className="mr-auto text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full">مهم</span>}
               </div>
               <div className="prose-dark prose-sm">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{sec.body}</ReactMarkdown>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    table: ({children}:any) => <div className="overflow-x-auto -mx-1"><table>{children}</table></div>,
+                    th: ({children}:any) => <th>{children}</th>,
+                    td: ({children, ...props}:any) => {
+                      // For mobile card labels, we need header mapping — simplified: no data-label (kept clean)
+                      return <td>{children}</td>;
+                    },
+                  }}
+                >{sec.body}</ReactMarkdown>
               </div>
             </div>
           ))
