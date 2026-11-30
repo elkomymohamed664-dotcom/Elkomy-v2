@@ -19,14 +19,14 @@ const PROMPTS = {
 2. حاول تصحيحه لأسماء أدوية حقيقية (correctedText) - غيّر الحروف المشوهة لأقرب اسم دواء مصري معروف.
 3. خمّن الأدوية (predictedDrugs) - حتى لو الثقة منخفضة، حاول! لا تتركها فارغة إلا لو الورقة فعلاً بيضاء بدون أي كتابة يدوية.
 
-## قواعد التخمين الذكي - بالحروف اللي عرفت تقراها:
-- الدواء يجب أن يكون اسم حقيقي معروف في مصر. أمثلة شائعة: Augmentin, Curam, Hibiotic, E-mox, Flumox, Klacid, Zithromax, Panadol, Brufen, Cataflam, Voltaren, Declophen, Antinal, Flagyl, Amrizole, Motilium, Primperan, Controloc, Nexium, Omeprazole, Alpha Chimotrypsin, Decadron, Betaserc, Congestal, etc. استخدمها كمرجع.
-- **تخمن بالحروف اللي عرفت تقراها فقط**: لو شفت "Aug..tin" خمّن Augmentin، لو شفت "Bru..." خمّن Brufen، لو شفت "Con... 500" خمّن Congestal. اذكر الحروف اللي شفتها فعلاً في fragment.
+## قواعد صارمة جداً - اقرأ المكتوب حرفياً فقط:
+- ⛔ ممنوع منعاً باتاً تخمين أدوية من تخصص العيادة أو التشخيص. مثال: هذه روشتة عيادة صدر (Fashir Chest Clinic) مكتوب فيها حرفياً: "Influvac amp / Vaxigrip tetra" + "Vidrop drops" + "Shield Omega Gummy" + "Pravotin sachet" — الإجابة الصحيحة هي هذه الأسماء بالضبط، وليس Salbutamol/Cromolyn/Propranolol (اللي هي أدوية صدر عامة لكنها غير مكتوبة!). لا تخترع أدوية صدر مش مكتوبة.
+- الدواء يجب أن يكون اسم حرفي مقروء من الورقة تحت R/ فقط. أمثلة: لو شفت "Influvac" اكتب Influvac، لو "Vidrop" اكتب Vidrop، لو "Pravotin" اكتب Pravotin. لا تترجم ولا تستنتج.
+- **تخمن بالحروف اللي عرفت تقراها فقط**: لو شفت "Influvac" خمّن Influvac، لو "Vidrop" خمّن Vidrop، لو "Shield..." خمّن Shield Omega. اذكر الحروف اللي شفتها في fragment.
 - لا تضع أبداً "غير واضح" كاسم دواء - ضع تخمينك الأقرب مع confidence منخفض.
-- لا تضع شظايا OCR وهمية مثل "CANA, Gunny, basso dp, Vai gap" كأدوية - تجاهلها وخمّن الاسم الحقيقي من الحروف القريبة.
-- لكل دواء اذكر confidence: "عالي" لو الحروف واضحة، "متوسط" لو نصف الحروف، "منخفض" لو حرفين فقط. مسموح "منخفض" - المستخدم يريد المحاولة.
-- اذكر في reason: ما الحروف التي قرأتها + لماذا خمّنت هذا الدواء.
-- الهيدر المطبوع (اسم الدكتور/التاريخ/التشخيص) لا تعتبره دواء - ركز على الجزء بعد R/ أو Rx.
+- لا تضع شظايا OCR وهمية مثل "CANA, Gunny, basso dp, Vai gap" كأدوية - تجاهلها.
+- لكل دواء اذكر confidence: "عالي" لو الحروف واضحة وكاملة، "متوسط" لو نصف الحروف، "منخفض" لو حرفين فقط.
+- الهيدر المطبوع (اسم الدكتور/التاريخ/التشخيص) لا تعتبره دواء - ركز على الجزء بعد R/ أو Rx فقط.
 
 ## المطلوب JSON فقط (بدون كلام خارجه):
 {
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
             },
             body: JSON.stringify({
               model,
-              temperature: isLab ? 0.05 : 0.28,
+              temperature: isLab ? 0.05 : 0.12,
               max_tokens: isLab ? 3500 : 2000,
               messages: [
                 {
@@ -189,6 +189,35 @@ export async function POST(req: NextRequest) {
               val = val.replace(",", ".");
               return { ...lab, value: val };
             });
+          }
+
+          // Validate rx: filter hallucinated drugs that have no letter overlap with transcribed text
+          if (!isLab && parsed.predictedDrugs && Array.isArray(parsed.predictedDrugs)) {
+            const trans = (parsed.transcribedText || parsed.correctedText || "").toLowerCase();
+            if (trans.length > 10) {
+              parsed.predictedDrugs = parsed.predictedDrugs.filter((d: any) => {
+                const name = (d.name || "").toLowerCase().trim();
+                if (!name || name.length < 2) return false;
+                if (/غير واضح|غير معروف/i.test(d.name)) return false;
+                // Check at least 3-char substring overlap or fragment overlap
+                const frag = (d.fragment || "").toLowerCase();
+                const checkStr = frag.length >= 2 ? frag : name;
+                // Take first 3-4 chars of name and see if they appear in transcription
+                const n3 = name.slice(0, 4);
+                const n3b = name.slice(0, 3);
+                if (trans.includes(n3) || trans.includes(n3b)) return true;
+                if (frag && trans.includes(frag.slice(0, 3).toLowerCase())) return true;
+                // Also check any 3 consecutive letters overlap
+                for (let i = 0; i < name.length - 2; i++) {
+                  const tri = name.slice(i, i + 3);
+                  if (tri.length === 3 && trans.includes(tri)) return true;
+                }
+                return false;
+              });
+              if (parsed.predictedDrugs.length === 0 && parsed.confidence !== "منخفض") {
+                parsed.warnings = [...(parsed.warnings || []), "تمت فلترة أدوية غير مطابقة للحروف المقروءة - حاول صورة أوضح"];
+              }
+            }
           }
 
           return NextResponse.json({
