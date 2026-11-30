@@ -15,7 +15,7 @@ interface Props {
 type VisionRx = {
   correctedText: string; transcribedText?: string;
   predictedDrugs: { name:string; arabicName?:string; dose?:string; frequency?:string; confidence:string; reason?:string }[];
-  confidence?: string;
+  confidence?: string; warnings?: string[]; doctorInfo?: string; diagnosis?: string;
 };
 type VisionLab = {
   correctedText: string; transcribedText?: string;
@@ -111,9 +111,29 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
           if (abnormal > 0) status += ` • ⚠️ ${abnormal} غير طبيعي`;
           if (lowConf > 0) status += ` • ${lowConf} يحتاج مراجعة`;
           setOcrStatus(status);
-        } else if (!isLab && data.parsed.predictedDrugs) {
-          setVisionRx(data.parsed);
-          setOcrStatus(`✅ Vision (${data.parsed.confidence ?? "متوسط"}) — ${data.parsed.predictedDrugs.length} دواء`);
+        } else if (!isLab && data.parsed.predictedDrugs !== undefined) {
+          // Filter hallucinated drugs: remove "غير واضح" entries and short garbage
+          const raw = (data.parsed.predictedDrugs as any[]) || [];
+          const filtered = raw.filter((d:any)=> {
+            const n=(d.name||"").trim();
+            if(!n) return false;
+            if(/غير واضح|غير معروف|غير محدد/i.test(n)) return false;
+            if(/^(CANA|Gunny|Arf|C|Fein|RETRY|IMA|Vai|gap|basso).*$/i.test(n)) return false;
+            if(n.length < 3) return false;
+            return true;
+          });
+          const cleanedParsed = { ...data.parsed, predictedDrugs: filtered };
+          setVisionRx(cleanedParsed);
+          if (filtered.length === 0) {
+            const warn = data.parsed.warnings?.[0] || data.parsed.warnings?.join(" ") || "";
+            if (/منخفض/i.test(data.parsed.confidence||"") || warn) {
+              setOcrStatus(`⚠️ الصورة غير واضحة — ${warn || "لم نتمكن من قراءة دواء واضح. جرّب صورة أوضح أو اكتب يدوياً"}`);
+            } else {
+              setOcrStatus(`⚠️ لم نجد أدوية واضحة — راجع النص يدوياً وأضف الأسماء`);
+            }
+          } else {
+            setOcrStatus(`✅ Vision (${data.parsed.confidence ?? "متوسط"}) — ${filtered.length} دواء متوقع`);
+          }
         } else {
           setOcrStatus("✅ تمت القراءة — راجع النص");
         }
@@ -157,7 +177,20 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
               onChange(j.parsed.correctedText);
             }
             if(isLab) { setVisionLab(j.parsed); onLabData?.(j.parsed.extractedLabs || null); }
-            else setVisionRx(j.parsed);
+            else {
+              // same filter for tesseract path
+              const raw2 = (j.parsed.predictedDrugs as any[])||[];
+              const filtered2 = raw2.filter((d:any)=> {
+                const n=(d.name||"").trim();
+                if(!n) return false;
+                if(/غير واضح|غير معروف/i.test(n)) return false;
+                if(n.length<3) return false;
+                return true;
+              });
+              setVisionRx({ ...j.parsed, predictedDrugs: filtered2 });
+              // override j.parsed for status count
+              (j.parsed as any).predictedDrugs = filtered2;
+            }
             const abnormal = j.parsed.extractedLabs?.filter((x:any)=> !/طبيعي/i.test(x.flag)).length ?? 0;
             setOcrStatus(`✅ مصحح — ${isLab ? `${j.parsed.extractedLabs?.length ?? 0} تحليل${abnormal ? ` • ${abnormal} غير طبيعي` : ""}` : `${j.parsed.predictedDrugs?.length ?? 0} دواء`} • راجع الأرقام`);
           } else setOcrStatus("✅ تمت القراءة — راجع النص وتأكد من الأرقام");
@@ -178,8 +211,9 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
         className={`border-2 border-dashed rounded-2xl p-4 sm:p-5 text-center transition ${isLab ? "border-cyan-500/25 bg-cyan-500/[0.02] hover:bg-cyan-500/[0.04] hover:border-cyan-500/30" : "border-violet-500/25 bg-white/[0.02] hover:bg-white/[0.04]"}`}>
         <div className="text-2xl mb-1">{isLab ? "🧬" : "📄"}</div>
         <div className="text-sm font-bold">{isLab ? "ارفع صورة التحليل (جدول/تقرير)" : "ارفع صورة الروشتة"}</div>
-        <div className="text-xs text-white/40 mt-1 leading-relaxed">{isLab ? "نستخرج كل التحاليل: الاسم + القيمة + الوحدة + الطبيعي + الحالة — بدقة الفاصلة العشرية" : "حتى الخط الوحش هنحاول نتوقع الدواء"}</div>
+        <div className="text-xs text-white/40 mt-1 leading-relaxed">{isLab ? "نستخرج كل التحاليل: الاسم + القيمة + الوحدة + الطبيعي + الحالة — بدقة الفاصلة العشرية" : "سنقرأ الروشتة بصراحة بدون اختراع — لو غير واضحة سنخبرك"}</div>
         {isLab && <div className="text-[11px] text-amber-300/80 mt-2 bg-amber-500/10 border border-amber-500/15 rounded-lg px-3 py-1.5 inline-block">💡 صوّر الجدول كاملاً بإضاءة جيدة — تجنب القص</div>}
+        {!isLab && <div className="text-[11px] text-violet-300/80 mt-2 bg-violet-500/10 border border-violet-500/15 rounded-lg px-3 py-1.5 inline-block">💡 قرّب الكاميرا، اقص الحواف السوداء، إضاءة قوية — لا تصوّر سكرين شوت</div>}
         <div className="flex gap-2 justify-center mt-4 flex-wrap">
           <button type="button" onClick={()=>galleryRef.current?.click()} className={`flex-1 sm:flex-none min-w-[150px] font-bold px-5 py-3 rounded-xl shadow-lg hover:scale-[1.02] transition flex items-center justify-center gap-2 ${isLab ? "bg-gradient-to-br from-cyan-600 to-teal-500 text-white" : "bg-gradient-to-br from-violet-600 to-fuchsia-500 text-white"}`}>🖼️ من المعرض</button>
           <button type="button" onClick={()=>cameraRef.current?.click()} className="flex-1 sm:flex-none min-w-[150px] bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold px-5 py-3 rounded-xl transition flex items-center justify-center gap-2">📸 كاميرا</button>
@@ -204,7 +238,22 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
           {isLab && <div className="text-[11px] text-white/40 mt-2">يتم تحليل الجداول والأرقام بدقة — لا تغلق الصفحة</div>}
         </div>
       )}
-      {!ocrBusy && ocrStatus && <div className={`text-sm mt-3 rounded-xl px-3 py-2.5 border leading-relaxed ${visionRx||visionLab ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-200" : "bg-white/[0.04] border-white/10"}`}>{ocrStatus}</div>}
+      {!ocrBusy && ocrStatus && <div className={`text-sm mt-3 rounded-xl px-3 py-2.5 border leading-relaxed ${(!isLab && visionRx && (visionRx.predictedDrugs?.length===0)) ? "bg-amber-500/10 border-amber-500/25 text-amber-200" : visionRx||visionLab ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-200" : "bg-white/[0.04] border-white/10"}`}>{ocrStatus}</div>}
+      {/* Rx unreadable warning */}
+      {!isLab && visionRx && visionRx.predictedDrugs?.length===0 && visionRx.warnings && visionRx.warnings.length>0 && (
+        <div className="mt-3 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 sm:p-4">
+          <div className="font-bold text-sm text-amber-300 flex items-center gap-2">⚠️ ملاحظات القراءة</div>
+          <ul className="mt-2 space-y-1.5">
+            {visionRx.warnings.map((w:string,i:number)=> <li key={i} className="text-xs text-amber-200/90 leading-relaxed flex gap-2"><span>•</span><span>{w}</span></li>)}
+          </ul>
+          {visionRx.doctorInfo && <div className="text-xs text-white/50 mt-2">🩺 الهيدر: {visionRx.doctorInfo}</div>}
+          {visionRx.diagnosis && <div className="text-xs text-white/50">📋 التشخيص: {visionRx.diagnosis}</div>}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="bg-white/5 border border-white/10 rounded-lg p-2.5"><div className="font-bold text-white/80">📸 إعادة تصوير أفضل</div><div className="text-white/50 mt-1 leading-relaxed">قرّب الكاميرا، اقص الحواف السوداء، بدون ميل</div></div>
+            <div className="bg-violet-500/10 border border-violet-500/15 rounded-lg p-2.5"><div className="font-bold text-violet-300">✍️ اكتب يدوياً</div><div className="text-white/50 mt-1 leading-relaxed">اكتب أسماء الأدوية في المربع أدناه</div></div>
+          </div>
+        </div>
+      )}
 
       {/* Premium Lab Report */}
       {isLab && visionLab && visionLab.extractedLabs?.length>0 && (
