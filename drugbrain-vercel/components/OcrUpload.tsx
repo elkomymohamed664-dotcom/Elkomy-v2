@@ -126,13 +126,13 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
           setVisionRx(cleanedParsed);
           if (filtered.length === 0) {
             const warn = data.parsed.warnings?.[0] || data.parsed.warnings?.join(" ") || "";
-            if (/منخفض/i.test(data.parsed.confidence||"") || warn) {
-              setOcrStatus(`⚠️ الصورة غير واضحة — ${warn || "لم نتمكن من قراءة دواء واضح. جرّب صورة أوضح أو اكتب يدوياً"}`);
-            } else {
-              setOcrStatus(`⚠️ لم نجد أدوية واضحة — راجع النص يدوياً وأضف الأسماء`);
-            }
+            setOcrStatus(`⚠️ لم نتمكن من التخمين — ${warn || "الصورة غير واضحة جداً. جرّب صورة أوضح أو اكتب يدوياً"}`);
           } else {
-            setOcrStatus(`✅ Vision (${data.parsed.confidence ?? "متوسط"}) — ${filtered.length} دواء متوقع`);
+            const lowCount = filtered.filter((d:any)=> d.confidence==="منخفض").length;
+            const conf = data.parsed.confidence ?? "متوسط";
+            let status = `✅ Vision (${conf}) — ${filtered.length} دواء متوقع`;
+            if (lowCount>0) status += ` • ⚠️ ${lowCount} تخمين يحتاج تأكيد صيدلي`;
+            setOcrStatus(status);
           }
         } else {
           setOcrStatus("✅ تمت القراءة — راجع النص");
@@ -211,9 +211,9 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
         className={`border-2 border-dashed rounded-2xl p-4 sm:p-5 text-center transition ${isLab ? "border-cyan-500/25 bg-cyan-500/[0.02] hover:bg-cyan-500/[0.04] hover:border-cyan-500/30" : "border-violet-500/25 bg-white/[0.02] hover:bg-white/[0.04]"}`}>
         <div className="text-2xl mb-1">{isLab ? "🧬" : "📄"}</div>
         <div className="text-sm font-bold">{isLab ? "ارفع صورة التحليل (جدول/تقرير)" : "ارفع صورة الروشتة"}</div>
-        <div className="text-xs text-white/40 mt-1 leading-relaxed">{isLab ? "نستخرج كل التحاليل: الاسم + القيمة + الوحدة + الطبيعي + الحالة — بدقة الفاصلة العشرية" : "سنقرأ الروشتة بصراحة بدون اختراع — لو غير واضحة سنخبرك"}</div>
+        <div className="text-xs text-white/40 mt-1 leading-relaxed">{isLab ? "نستخرج كل التحاليل: الاسم + القيمة + الوحدة + الطبيعي + الحالة — بدقة الفاصلة العشرية" : "حتى الخط الوحش هنحاول نقرّب ونخمّن — تخمينات منخفضة الثقة تحتاج تأكيد صيدلي"}</div>
         {isLab && <div className="text-[11px] text-amber-300/80 mt-2 bg-amber-500/10 border border-amber-500/15 rounded-lg px-3 py-1.5 inline-block">💡 صوّر الجدول كاملاً بإضاءة جيدة — تجنب القص</div>}
-        {!isLab && <div className="text-[11px] text-violet-300/80 mt-2 bg-violet-500/10 border border-violet-500/15 rounded-lg px-3 py-1.5 inline-block">💡 قرّب الكاميرا، اقص الحواف السوداء، إضاءة قوية — لا تصوّر سكرين شوت</div>}
+        {!isLab && <div className="text-[11px] text-emerald-300/80 mt-2 bg-emerald-500/10 border border-emerald-500/15 rounded-lg px-3 py-1.5 inline-block">💡 حتى لو وحش هنخمّن — قرّب الكاميرا وحاول تكون الإضاءة قوية</div>}
         <div className="flex gap-2 justify-center mt-4 flex-wrap">
           <button type="button" onClick={()=>galleryRef.current?.click()} className={`flex-1 sm:flex-none min-w-[150px] font-bold px-5 py-3 rounded-xl shadow-lg hover:scale-[1.02] transition flex items-center justify-center gap-2 ${isLab ? "bg-gradient-to-br from-cyan-600 to-teal-500 text-white" : "bg-gradient-to-br from-violet-600 to-fuchsia-500 text-white"}`}>🖼️ من المعرض</button>
           <button type="button" onClick={()=>cameraRef.current?.click()} className="flex-1 sm:flex-none min-w-[150px] bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold px-5 py-3 rounded-xl transition flex items-center justify-center gap-2">📸 كاميرا</button>
