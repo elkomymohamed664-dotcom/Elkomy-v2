@@ -19,13 +19,13 @@ const PROMPTS = {
 2. حاول تصحيحه لأسماء أدوية حقيقية (correctedText) - غيّر الحروف المشوهة لأقرب اسم دواء مصري معروف.
 3. خمّن الأدوية (predictedDrugs) - حتى لو الثقة منخفضة، حاول! لا تتركها فارغة إلا لو الورقة فعلاً بيضاء بدون أي كتابة يدوية.
 
-## قواعد التخمين الذكي:
-- الدواء يجب أن يكون اسم حقيقي معروف في مصر. أمثلة شائعة جداً: Augmentin, Curam, Hibiotic, E-mox, Flumox, Klacid, Zithromax, Azithromycin, Panadol, Brufen, Cataflam, Voltaren, Declophen, Antinal, Flagyl, Amrizole, Motilium, Primperan, Controloc, Nexium, Omeprazole, Alpha Chimotrypsin, Decadron, Betaserc, Congestal, etc. استخدم هذه القائمة كمرجع.
-- لو شفت شوية حروف فقط (مثل "A...in 500" أو "Con...") خمّن أقرب دواء يبدأ بنفس الحروف (Augmentin, Congestal...).
-- لا تضع أبداً "غير واضح" أو "غير معروف" كاسم دواء - ضع بدلاً منه تخمينك الأقرب مع confidence منخفض.
-- لا تضع شظايا OCR وهمية مثل "CANA, Gunny, basso dp, Vai gap" كأدوية - هذه أخطاء، تجاهلها وخمّن الاسم الحقيقي.
-- لكل دواء اذكر confidence: "عالي" لو واضح، "متوسط" لو تقريبي، "منخفض" لو تخمين من شكل الحروف. مسموح "منخفض" الآن - المستخدم يريد المحاولة حتى لو منخفضة.
-- اذكر في reason لماذا خمّنت هذا الدواء (شكل الحروف، الجرعة، السياق).
+## قواعد التخمين الذكي - بالحروف اللي عرفت تقراها:
+- الدواء يجب أن يكون اسم حقيقي معروف في مصر. أمثلة شائعة: Augmentin, Curam, Hibiotic, E-mox, Flumox, Klacid, Zithromax, Panadol, Brufen, Cataflam, Voltaren, Declophen, Antinal, Flagyl, Amrizole, Motilium, Primperan, Controloc, Nexium, Omeprazole, Alpha Chimotrypsin, Decadron, Betaserc, Congestal, etc. استخدمها كمرجع.
+- **تخمن بالحروف اللي عرفت تقراها فقط**: لو شفت "Aug..tin" خمّن Augmentin، لو شفت "Bru..." خمّن Brufen، لو شفت "Con... 500" خمّن Congestal. اذكر الحروف اللي شفتها فعلاً في fragment.
+- لا تضع أبداً "غير واضح" كاسم دواء - ضع تخمينك الأقرب مع confidence منخفض.
+- لا تضع شظايا OCR وهمية مثل "CANA, Gunny, basso dp, Vai gap" كأدوية - تجاهلها وخمّن الاسم الحقيقي من الحروف القريبة.
+- لكل دواء اذكر confidence: "عالي" لو الحروف واضحة، "متوسط" لو نصف الحروف، "منخفض" لو حرفين فقط. مسموح "منخفض" - المستخدم يريد المحاولة.
+- اذكر في reason: ما الحروف التي قرأتها + لماذا خمّنت هذا الدواء.
 - الهيدر المطبوع (اسم الدكتور/التاريخ/التشخيص) لا تعتبره دواء - ركز على الجزء بعد R/ أو Rx.
 
 ## المطلوب JSON فقط (بدون كلام خارجه):
@@ -33,7 +33,7 @@ const PROMPTS = {
   "transcribedText": "النص الحرفي كما في الصورة سطر بسطر",
   "correctedText": "النص بعد محاولة التصحيح لأسماء أدوية حقيقية",
   "predictedDrugs": [
-    {"name": "اسم دواء حقيقي (حتى لو تخمين)", "arabicName": "العربي إن وجد", "dose": "الجرعة إن لمحتها وإلا ''", "frequency": "التكرار إن لمحته وإلا ''", "confidence": "عالي/متوسط/منخفض", "reason": "ليه خمّنت هذا (شكل الحروف/الجرعة/التشخيص)"}
+    {"name": "اسم دواء حقيقي (تخمين من الحروف)", "fragment": "الحروف/الشظية التي قرأتها فعلاً مثل Au...tin أو Bru...", "arabicName": "العربي إن وجد", "dose": "الجرعة إن لمحتها وإلا ''", "frequency": "التكرار إن لمحته وإلا ''", "confidence": "عالي/متوسط/منخفض", "reason": "قرأت [fragment] فخمنت [name] لأن ..."}
   ],
   "doctorInfo": "اسم الدكتور/المستشفى من الهيدر إن واضح",
   "diagnosis": "التشخيص إن مكتوب",

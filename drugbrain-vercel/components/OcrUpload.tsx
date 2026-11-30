@@ -14,7 +14,7 @@ interface Props {
 
 type VisionRx = {
   correctedText: string; transcribedText?: string;
-  predictedDrugs: { name:string; arabicName?:string; dose?:string; frequency?:string; confidence:string; reason?:string }[];
+  predictedDrugs: { name:string; fragment?:string; arabicName?:string; dose?:string; frequency?:string; confidence:string; reason?:string }[];
   confidence?: string; warnings?: string[]; doctorInfo?: string; diagnosis?: string;
 };
 type VisionLab = {
@@ -282,8 +282,9 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
           <div className="flex flex-wrap gap-2 mt-3">
             {visionRx.predictedDrugs.map((d:any,i:number)=>(
               <button key={i} onClick={()=> onChange(value ? value + "\n" + d.name + (d.dose ? " "+d.dose:"") : d.name)} className="text-xs bg-white/10 hover:bg-emerald-500/20 border border-white/10 px-3 py-2.5 rounded-full flex flex-col items-start transition text-right">
-                <span className="flex items-center gap-1.5 font-bold"><span className={`w-2 h-2 rounded-full ${d.confidence==="عالي"?"bg-emerald-400":d.confidence==="متوسط"?"bg-amber-400":"bg-white/40"}`} />{d.name}</span>
+                <span className="flex items-center gap-1.5 font-bold"><span className={`w-2 h-2 rounded-full ${d.confidence==="عالي"?"bg-emerald-400":d.confidence==="متوسط"?"bg-amber-400":"bg-white/40"}`} />{d.name} {d.fragment && <span className="text-[10px] bg-black/30 border border-white/10 px-1.5 py-0.5 rounded-full font-mono text-white/50">قرأ: {d.fragment}</span>}</span>
                 {(d.dose||d.frequency) && <span className="text-[11px] text-white/50 mr-3.5">{[d.dose,d.frequency].filter(Boolean).join(" · ")}</span>}
+                {d.reason && <span className="text-[10px] text-white/35 mr-3.5 mt-0.5 leading-tight line-clamp-1">{d.reason}</span>}
               </button>
             ))}
           </div>
