@@ -81,16 +81,25 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       let data = await tryVision(false);
       clearInterval(timer);
 
-      // If lab but no extractedLabs, try preprocessed version
-      if (isLab && (!data.parsed?.extractedLabs || data.parsed.extractedLabs.length === 0)) {
-        setOcrStatus("🔄 تحسين صورة التحليل وإعادة المحاولة...");
+      // Retry with enhanced image if result weak (lab: no labs, rx: few/low-conf drugs)
+      const rxWeak = !isLab && (!data.parsed?.predictedDrugs || data.parsed.predictedDrugs.length < 2 || (data.parsed.confidence === "منخفض" && data.parsed.predictedDrugs.length < 3));
+      if ((isLab && (!data.parsed?.extractedLabs || data.parsed.extractedLabs.length === 0)) || rxWeak) {
+        setOcrStatus(isLab ? "🔄 تحسين صورة التحليل وإعادة المحاولة..." : "🔄 تحسين الصورة - محاولة قراءة أقوى...");
         setOcrProgress(40);
         try {
           const timer2 = setInterval(()=> setOcrProgress(p=> Math.min(92, p+2)), 300);
           const data2 = await tryVision(true);
           clearInterval(timer2);
-          if (data2.parsed?.extractedLabs?.length > (data.parsed?.extractedLabs?.length || 0)) {
+          const betterLab = isLab && (data2.parsed?.extractedLabs?.length > (data.parsed?.extractedLabs?.length || 0));
+          const betterRx = !isLab && ( (data2.parsed?.predictedDrugs?.length || 0) > (data.parsed?.predictedDrugs?.length || 0) || (data2.parsed?.confidence !== "منخفض" && data.parsed?.confidence === "منخفض"));
+          if (betterLab || betterRx) {
             data = data2;
+          } else if (!isLab && data2.parsed?.predictedDrugs?.length) {
+            // Merge: keep best of both if enhanced found different drugs
+            const seen = new Set((data.parsed.predictedDrugs || []).map((x:any)=> x.name.toLowerCase()));
+            for (const d of (data2.parsed.predictedDrugs || [])) {
+              if (!seen.has(d.name.toLowerCase())) data.parsed.predictedDrugs.push(d);
+            }
           }
         } catch {}
       }
@@ -278,7 +287,7 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       {/* Rx predicted drugs */}
       {!isLab && visionRx && visionRx.predictedDrugs?.length>0 && (
         <div className="mt-3 bg-emerald-500/8 border border-emerald-500/20 rounded-xl p-3 sm:p-4">
-          <div className="font-black text-sm text-emerald-300 flex items-center gap-2">🤖 الأدوية المتوقعة {engine==="vision" && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">Vision AI</span>}</div>
+          <div className="font-black text-sm text-emerald-300 flex items-center gap-2">🤖 الأدوية المتوقعة {engine==="vision" && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">Vision AI</span>} <span className="text-[10px] bg-white/10 text-white/50 px-2 py-0.5 rounded-full">قراءة محسّنة ✓</span></div>
           <div className="flex flex-wrap gap-2 mt-3">
             {visionRx.predictedDrugs.map((d:any,i:number)=>(
               <button key={i} onClick={()=> onChange(value ? value + "\n" + d.name + (d.dose ? " "+d.dose:"") : d.name)} className="text-xs bg-white/10 hover:bg-emerald-500/20 border border-white/10 px-3 py-2.5 rounded-full flex flex-col items-start transition text-right">

@@ -112,28 +112,48 @@ export async function preprocessImage(file: File, mode: "rx" | "lab" = "rx"): Pr
           if (brightness > 210) d[i] = d[i+1] = d[i+2] = 255;
         }
       } else {
-        // RX: adaptive handwriting enhancement with shadow removal
-        // First pass: estimate paper background (95th percentile brightness)
-        // Second pass: normalize + boost ink
+        // RX: adaptive handwriting enhancement with shadow removal + sharpen
         for (let i = 0; i < d.length; i += 4) {
           const r = d[i], g = d[i+1], b = d[i+2];
-          // Luminance
           let gray = 0.299 * r + 0.587 * g + 0.114 * b;
-          // Adaptive: strong contrast for ink, lift shadows
-          // Shadows are mid-gray (60-140) that are uniform - boost them to white if not ink
-          // Ink is typically < 110 after this
-          gray = (gray - 118) * 1.55 + 128;
+          gray = (gray - 118) * 1.60 + 128;
           gray = Math.max(0, Math.min(255, gray));
-          // Clean light paper to pure white (reduces noise for OCR)
-          if (gray > 188) gray = 255;
-          else if (gray < 75) gray = Math.max(0, gray * 0.82); // darken ink slightly
-          // Mid-tone cleanup: push uncertain grays to white to reduce shadows
-          else if (gray > 155 && gray < 188) gray = 255;
+          if (gray > 185) gray = 255;
+          else if (gray < 72) gray = Math.max(0, gray * 0.80);
+          else if (gray > 155 && gray < 185) gray = 255;
           d[i] = d[i+1] = d[i+2] = gray;
         }
+        ctx.putImageData(imageData, 0, 0);
+        // Sharpen: convolution for handwriting clarity (stronger than lab)
+        try {
+          const w = canvas.width, h = canvas.height;
+          const src = ctx.getImageData(0, 0, w, h);
+          const dst = ctx.createImageData(w, h);
+          const s = src.data, d2 = dst.data;
+          // Sharpen kernel: [0,-1,0,-1,5,-1,0,-1,0] - strength 0.6
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const idx = (y * w + x) * 4;
+              let sum = 0;
+              for (let ky = -1; ky <= 1; ky++) {
+                for (let kx = -1; kx <= 1; kx++) {
+                  const kidx = ((y + ky) * w + (x + kx)) * 4;
+                  const kv = ky === 0 && kx === 0 ? 5 : ky === 0 || kx === 0 ? -1 : 0;
+                  sum += s[kidx] * kv;
+                }
+              }
+              const v = Math.max(0, Math.min(255, sum));
+              // Blend 60% sharpen + 40% original for natural look
+              d2[idx] = d2[idx+1] = d2[idx+2] = Math.round(v * 0.6 + s[idx] * 0.4);
+              d2[idx+3] = 255;
+            }
+          }
+          // copy borders
+          for (let x = 0; x < w; x++) { for (let y of [0, h-1]) { const i=(y*w+x)*4; d2[i]=s[i]; d2[i+1]=s[i+1]; d2[i+2]=s[i+2]; d2[i+3]=255; } }
+          for (let y = 0; y < h; y++) { for (let x of [0, w-1]) { const i=(y*w+x)*4; d2[i]=s[i]; d2[i+1]=s[i+1]; d2[i+2]=s[i+2]; d2[i+3]=255; } }
+          ctx.putImageData(dst, 0, 0);
+        } catch {}
       }
-
-      ctx.putImageData(imageData, 0, 0);
       URL.revokeObjectURL(url);
 
       canvas.toBlob((blob) => {
