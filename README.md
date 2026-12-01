@@ -4,9 +4,9 @@
 
 🌐 **الموقع المباشر / Live site:** https://elkomymohamed664-dotcom.github.io/Elkomy-v2/
 
-### بوابة المواقع الثلاثة وQR
+### بوابة المواقع الثلاثة
 
-- **بوابة الاختيار:** https://phyto-mnu-hub.vercel.app/ — امسح أو شارك `hub/assets/qr-hub.png`؛ والبوابة توفر نسخة SVG جاهزة للطباعة.
+- **بوابة الاختيار:** https://phyto-mnu-hub.vercel.app/ — صفحة تجمع المواقع الثلاثة في مكان واحد.
 - **دليل النباتات وفاحص الأمان:** https://el-komy.vercel.app/
 - **بوابة الكتيّبات والمراجع:** https://phyto-booklets.vercel.app/
 - **تحدّي الصيدلي (Mystery Remedy) — محاكاة صيدلة نباتية تفاعلية:** https://elkolalyphyto.vercel.app/
