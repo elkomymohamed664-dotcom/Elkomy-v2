@@ -4,6 +4,13 @@
 
 🌐 **الموقع المباشر / Live site:** https://elkomymohamed664-dotcom.github.io/Elkomy-v2/
 
+### بوابة المواقع الثلاثة وQR
+
+- **بوابة الاختيار:** https://phyto-mnu-hub.vercel.app/ — امسح أو شارك `hub/assets/qr-hub.png` لفتحها.
+- **دليل النباتات وفاحص الأمان:** https://el-komy.vercel.app/
+- **بوابة الكتيّبات والمراجع:** https://phyto-booklets.vercel.app/
+- **LIPOVERSE — منصة الليبوسومات التعليمية:** https://lipoverse.vercel.app/
+
 ### روابط سريعة (بتتخطى الكاش)
 | الصفحة | الرابط |
 |--------|--------|
