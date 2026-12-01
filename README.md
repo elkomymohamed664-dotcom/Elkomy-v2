@@ -9,7 +9,7 @@
 - **بوابة الاختيار:** https://phyto-mnu-hub.vercel.app/ — امسح أو شارك `hub/assets/qr-hub.png`؛ والبوابة توفر نسخة SVG جاهزة للطباعة.
 - **دليل النباتات وفاحص الأمان:** https://el-komy.vercel.app/
 - **بوابة الكتيّبات والمراجع:** https://phyto-booklets.vercel.app/
-- **LIPOVERSE — منصة الليبوسومات التعليمية:** https://lipoverse.vercel.app/
+- **تحدّي الصيدلي (Mystery Remedy) — محاكاة صيدلة نباتية تفاعلية:** https://elkolalyphyto.vercel.app/
 
 ### روابط سريعة (بتتخطى الكاش)
 | الصفحة | الرابط |
