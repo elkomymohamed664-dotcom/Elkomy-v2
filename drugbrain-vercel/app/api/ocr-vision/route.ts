@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { existsInFullDB, findMatchesFull } from "@/lib/eg-full";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -200,9 +201,6 @@ function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any
     const trans = norm(transRaw);
     const transNoSpace = trans.replace(/\s+/g,"");
     const blacklist = ["vancomycin", "augmentin", "salbutamol", "cromolyn", "propranolol"];
-    // Lazy load egypt DB for strict check
-    let egyptNames: Set<string> = new Set();
-    try { const { EGYPT_DRUGS } = require("@/lib/egypt-drugs"); egyptNames = new Set(EGYPT_DRUGS.map((d:any)=> norm(d.tradeEn).split(" ")[0])); } catch {}
     const kept: any[] = [];
     for (const d of parsed.predictedDrugs) {
       const nameRaw = (d.name || "").trim();
@@ -241,13 +239,27 @@ function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any
         const bestSim = Math.max(0, ...words.map(w=> similarity(name.split(" ")[0]||"", w)));
         if (bestSim < 0.55) continue;
       }
-      // Rule 4: must be Egyptian DB or very close (prevent random global drugs)
-      // If not in egypt first-word set, require high similarity to trans + not blacklist
-      if (egyptNames.size && !egyptNames.has(name.split(" ")[0])) {
-        // allow if correctedText explicitly contains it? else need trans overlap already checked above — keep but mark low
-        // For now keep if overlap true, but downgrade confidence later
-      }
-      kept.push(d);
+      // Rule 4: Egypt full DB validator + auto-correct via 27K Drug Eye
+      // If predicted name exists with typo, correct it to official DB spelling
+      let corrected = d;
+      try {
+        // Check if drug exists in full 27K DB
+        if (!existsInFullDB(nameRaw)) {
+          // Try to find closest match in full DB using fragment or name
+          const searchTerm = frag && frag.length >= 3 ? fragRaw : nameRaw;
+          const matches = findMatchesFull(searchTerm, 1);
+          if (matches.length && matches[0].score >= 0.65) {
+            corrected = { ...d, name: matches[0].drug.name, arabicName: matches[0].drug.arabic, reason: (d.reason||"") + ` → صحح تلقائياً لـ ${matches[0].drug.name} من Drug Eye` };
+          } else {
+            // If not in DB and no close match, still keep only if overlap already passed — but mark low later
+          }
+        } else {
+          // exists, try to canonicalize spelling via DB
+          const m = findMatchesFull(nameRaw, 1);
+          if (m.length && m[0].score >= 0.85) corrected.name = m[0].drug.name;
+        }
+      } catch {}
+      kept.push(corrected);
     }
     parsed.predictedDrugs = kept;
     // Known fix restore
