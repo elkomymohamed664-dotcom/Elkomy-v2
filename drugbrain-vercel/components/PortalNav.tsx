@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 const LINKS = [
-  { href: "/", label: "الرئيسية", icon: "🏠", desc: "البوابة" },
+  { href: "/portal", label: "البوابة", icon: "🏠", desc: "الخيارات" },
   { href: "/rx", label: "الروشتات", icon: "👁️", desc: "OCR ذكي" },
   { href: "/lab", label: "التحاليل", icon: "🩸", desc: "تفسير" },
   { href: "/drugs", label: "الأدوية", icon: "💊", desc: "بحث" },
@@ -16,11 +16,24 @@ const LINKS = [
 export default function PortalNav(){
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  // Hide sidebar on immersive welcome landing (/)
+  if (path === "/") return (
+    <div className="lg:hidden sticky top-0 z-40 backdrop-blur-xl bg-[#0a0a14]/70 border-b border-white/[0.06]">
+      <div className="flex items-center justify-between px-3 py-2.5">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-500 flex items-center justify-center">🧠</div>
+          <span className="font-black text-[15px]">Pharmacy <span className="text-violet-400">Brain</span></span>
+        </Link>
+        <Link href="/portal" className="text-xs bg-white/10 border border-white/10 px-3 py-1.5 rounded-full">دخول البوابة ←</Link>
+      </div>
+    </div>
+  );
+
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col w-[260px] shrink-0 sticky top-0 h-screen p-4 gap-4 overflow-y-auto">
-        <div className="glass-card-strong p-4">
+        <Link href="/" className="glass-card-strong p-4 block hover:border-violet-500/30 transition">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 flex items-center justify-center text-xl shadow-lg shadow-violet-500/30">🧠</div>
             <div>
@@ -32,11 +45,11 @@ export default function PortalNav(){
             <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)] animate-pulse" />
             <span className="text-[11px] text-emerald-300">متصل · Groq + Vercel</span>
           </div>
-        </div>
+        </Link>
 
         <nav className="flex-1 space-y-1">
           {LINKS.map(l=>{
-            const active = path === l.href;
+            const active = path === l.href || (l.href === "/portal" && path === "/portal");
             return (
               <Link key={l.href} href={l.href} className={`flex items-center gap-3 px-3 py-3 rounded-xl transition border ${active ? "bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white border-transparent shadow-lg shadow-violet-500/20" : "bg-white/[0.04] border-white/5 hover:bg-white/[0.08] hover:border-white/10 text-white/70 hover:text-white"}`}>
                 <span className="text-lg">{l.icon}</span>
@@ -50,17 +63,17 @@ export default function PortalNav(){
           })}
         </nav>
 
-        <div className="glass-card p-3">
-          <div className="text-xs font-bold text-white/80">💡 تلميح</div>
-          <div className="text-[11px] text-white/50 mt-1 leading-relaxed">ارفع صورة الروشتة وهنقرأها حتى لو الخط وحش — تخمين بالحروف مع فلترة هبد.</div>
-        </div>
+        <Link href="/" className="glass-card p-3 block hover:border-white/15 transition">
+          <div className="text-xs font-bold text-white/80">✨ واجهة الترحيب</div>
+          <div className="text-[11px] text-white/50 mt-1 leading-relaxed">ارجع للواجهة الرئيسية الـ 3D الافتتاحية.</div>
+        </Link>
         <div className="text-[11px] text-white/25 text-center">Pharmacy Brain · v2 · للتعليم فقط</div>
       </aside>
 
-      {/* Mobile top + drawer */}
+      {/* Mobile top + drawer - hidden on landing already handled above, here for portal inner pages */}
       <div className="lg:hidden sticky top-0 z-40 backdrop-blur-xl bg-[#0a0a14]/90 border-b border-white/[0.06]">
         <div className="flex items-center justify-between px-3 py-2.5">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/portal" className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-500 flex items-center justify-center">🧠</div>
             <span className="font-black text-[15px]">Pharmacy <span className="text-violet-400">Brain</span></span>
           </Link>
@@ -68,6 +81,10 @@ export default function PortalNav(){
         </div>
         {open && (
           <div className="px-3 pb-3 grid grid-cols-3 gap-2 animate-fadeIn">
+            <Link onClick={()=>setOpen(false)} href="/" className="rounded-xl p-3 text-center border bg-white/[0.03] border-white/10 text-white/60">
+              <div className="text-lg">✨</div>
+              <div className="text-xs font-bold mt-1">ترحيب</div>
+            </Link>
             {LINKS.map(l=>{
               const active = path === l.href;
               return (
