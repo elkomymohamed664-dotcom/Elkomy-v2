@@ -6,12 +6,8 @@ export const maxDuration = 60;
 
 const GROQ_MODELS = [
   "meta-llama/llama-4-maverick-17b-128e-instruct",
-  "meta-llama/llama-4-scout-17b-16e-instruct",
   "llama-3.2-90b-vision-preview",
   "llama-3.2-11b-vision-preview",
-  // non-vision text fallback (will fail on image but helps surface real error)
-  "openai/gpt-oss-120b",
-  "openai/gpt-oss-20b",
 ];
 
 const GEMINI_MODELS = [
@@ -387,7 +383,13 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ error: `كل موديلات Vision فشلت. آخر خطأ: ${lastErr.slice(0, 800)}${lastContent ? ` | raw: ${lastContent.slice(0, 300)}` : ""}` }, { status: 500 });
+      // Friendly fallback: never expose raw API JSON to user
+      const friendly = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة حالياً (كوتا) — حاول بعد دقيقة"
+        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة منتهي — تواصل مع الدعم"
+        : /timeout|Timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أصغر أو قص الحواف"
+        : lastErr.slice(0,200) || "تعذر القراءة";
+      console.error("[vision-all-failed]", lastErr, lastContent?.slice(0,400));
+      return NextResponse.json({ error: `تعذر القراءة التلقائية: ${friendly} — يمكنك كتابة الأدوية يدوياً وسيعمل التحليل فوراً.`, details: lastErr.slice(0,600) }, { status: 500 });
     }
 
     if (rawText) {

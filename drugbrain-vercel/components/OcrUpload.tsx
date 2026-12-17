@@ -152,10 +152,12 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       }
       setOcrStatus("⚠️ Vision لم يستخرج بيانات — نجرب OCR التقليدي...");
     } catch (e:any) {
-      const fullMsg = e?.message?.slice(0,800) || "خطأ غير معروف";
-      setOcrStatus(`❌ Vision فشل: ${fullMsg} — حاول صورة أوضح (اقص الحواف) أو انسخ يدوياً`);
-      // expose full error for debugging (copyable)
-      console.error("[vision-fail]", fullMsg);
+      const raw = e?.message || "";
+      // Extract friendly part before details
+      const friendly = raw.includes("تعذر القراءة التلقائية") ? raw.split(" — ")[0] : raw.slice(0,200);
+      setOcrStatus(`⚠️ ${friendly} — اكتب الأدوية يدوياً في المربع أدناه وسيعمل التحليل فوراً ✨`);
+      // keep raw for console, but don't scare user
+      console.error("[vision-fail]", raw);
       setOcrBusy(false);
       if (!isLab) return;
     }
