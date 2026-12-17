@@ -5,6 +5,7 @@ import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import { usePatient, PatientCard } from "@/lib/patient-context";
 import SafetyBanner from "@/components/SafetyBanner";
 import { ConfidenceLegend } from "@/components/ConfidenceMeter";
+import EgyptMatchPanel from "@/components/EgyptMatchPanel";
 
 export default function RxPage(){
   const { patient, patientBadge } = usePatient();
@@ -71,10 +72,11 @@ export default function RxPage(){
           <div id="rx-result" />
           {loading && <SkeletonPro />}
           {error && <div className="glass-card-warning p-4 mt-4"><div className="font-bold text-sm text-red-300">حصل خطأ</div><div className="text-sm text-red-200/80 mt-1">{error}</div><a href="/api/health" target="_blank" className="text-xs bg-white/10 border border-white/10 px-3 py-1.5 rounded-full mt-3 inline-block">🩺 فحص النظام</a></div>}
-          {result && <StructuredResult text={result.text} warning={result.warning} title={result.title} patientBadge={patientBadge} />}
+          {result && <><StructuredResult text={result.text} warning={result.warning} title={result.title} patientBadge={patientBadge} /><div className="mt-3"><EgyptMatchPanel /></div></>}
           {!result && !loading && !error && (
-            <div className="mt-4 text-center py-8 glass-card border-dashed"><div className="text-2xl">✨</div><div className="text-sm text-white/50 mt-2">ارفع روشتة وهنبدأ — التخمين بالحروف هيظهر مع الثقة</div></div>
+            <div className="mt-4 space-y-3"><div className="text-center py-6 glass-card border-dashed"><div className="text-2xl">✨</div><div className="text-sm text-white/50 mt-2">ارفع روشتة وهنبدأ — التخمين بالحروف هيظهر مع الثقة</div></div><EgyptMatchPanel /></div>
           )}
+          {result && !loading && <div className="mt-3 text-center"><a href="/egypt-db" className="text-xs bg-white/5 border border-white/10 px-3 py-2 rounded-full text-white/60 hover:bg-white/10">🇪🇬 افتح القاعدة المصرية الكاملة →</a></div>}
         </section>
       </div>
     </main>

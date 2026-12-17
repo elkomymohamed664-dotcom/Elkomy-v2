@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/explorer", label: "المستكشف 3D", icon: "🧬", desc: "جزيئات" },
   { href: "/pharmacology", label: "علم الأدوية", icon: "📖", desc: "MOA·SAR·PK" },
   { href: "/cases", label: "الحالات", icon: "🎮", desc: "محاكي" },
+  { href: "/egypt-db", label: "القاعدة المصرية", icon: "🇪🇬", desc: "EDA" },
   { href: "/chat", label: "المساعد", icon: "💬", desc: "اسأل" },
   { href: "/history", label: "سجلي", icon: "📜", desc: "المحفوظات" },
 ];

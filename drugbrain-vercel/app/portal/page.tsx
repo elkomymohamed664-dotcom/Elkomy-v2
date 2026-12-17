@@ -11,6 +11,7 @@ const FEATURES = [
   { href:"/explorer", icon:"🧬", title:"المستكشف 3D", desc:"تركيب دوائي 3D + Functional Groups + MOA", color:"from-fuchsia-600/15 to-violet-500/10 border-fuchsia-500/20", badge:"جديد ✨" },
   { href:"/pharmacology", icon:"📖", title:"علم الأدوية", desc:"MOA · SAR · PK بعمق لكل دواء", color:"from-indigo-600/15 to-violet-500/10 border-indigo-500/20", badge:"تعليمي" },
   { href:"/cases", icon:"🎮", title:"الحالات التفاعلية", desc:"Case Simulator — درّب قرارك السريري", color:"from-cyan-600/15 to-emerald-500/10 border-cyan-500/20", badge:"تفاعلي" },
+  { href:"/egypt-db", icon:"🇪🇬", title:"القاعدة المصرية", desc:"30 براند مصري + AltSpellings + EDA", color:"from-red-600/15 to-green-500/10 border-emerald-500/20", badge:"مصري" },
   { href:"/chat", icon:"💬", title:"المساعد الذكي", desc:"اسأل مع ذكر المرجع والصفحة", color:"from-violet-600/15 to-indigo-500/10 border-violet-500/20", badge:"ذكي" },
   { href:"/history", icon:"📜", title:"سجلي", desc:"محفوظاتك محلياً 50 عنصر + تصدير", color:"from-zinc-700/20 to-zinc-600/10 border-white/10", badge:"محفوظ" },
 ];
