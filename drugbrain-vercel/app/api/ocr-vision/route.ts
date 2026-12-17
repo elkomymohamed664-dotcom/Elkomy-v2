@@ -22,12 +22,12 @@ const GEMINI_MODELS = [
 ];
 
 // Egyptian reference snippet for prompt correction - top 80 most common brands
-const EGYPT_BRANDS_HINT = `Augmentin, Hibiotic, Curam, Megamox, E-Moxclav, Flumox, Unictam, Unasyn, Cefzone, Zinnat, Claforan, Rocephin, Velosef, Duricef, Suprax, Ximacef, Zithromax, Xithrone, Klacid, E-Mox, Azomyne, Cipro, Neoxi, Tavanic, Levoxin, Flagyl, Panadol, Cetal, Abimol, Brufen, Cataflam, Voltaren, Olfen, Ketofan, Feldene, Arcoxia, Mobic, Concor, Norvasc, Concor, Capoten, Tritace, Coversyl, Plavix, Aspicard, Lipitor, Crestor, Zocor, Glucophage, Amaryl, Januvia, Jardiance, Concor, Ventolin, Seretide, Symbicort, Singulair, Nasonex, Otrivin, Brufen, Pulmicort, Nexium, Controloc, Motilium, Duspatalin, Daflon, Centrum, Vitamax, Haemoton, Lyrica, Neurontin, Cipralex, Depakine, Tegretol, Omnic, Prostacure, Viagra, Cialis, Yasmin, Gynera, Dostinex, Decadron, Betolvex, Alphintern, Fucidin, Diflucan, Zovirax, Tobrex`;
+const EGYPT_BRANDS_HINT = `Vonaspire, Constipride, Spasmodigestin, Augmentin, Hibiotic, Curam, Megamox, E-Moxclav, Flumox, Unictam, Unasyn, Cefzone, Zinnat, Claforan, Rocephin, Velosef, Duricef, Suprax, Ximacef, Zithromax, Xithrone, Klacid, E-Mox, Azomyne, Cipro, Neoxi, Tavanic, Levoxin, Flagyl, Panadol, Cetal, Abimol, Brufen, Cataflam, Voltaren, Olfen, Ketofan, Feldene, Arcoxia, Mobic, Concor, Norvasc, Capoten, Tritace, Coversyl, Plavix, Aspicard, Lipitor, Crestor, Zocor, Glucophage, Amaryl, Januvia, Jardiance, Ventolin, Seretide, Symbicort, Singulair, Nasonex, Otrivin, Pulmicort, Nexium, Controloc, Motilium, Duspatalin, Daflon, Centrum, Vitamax, Haemoton, Lyrica, Neurontin, Cipralex, Depakine, Tegretol, Omnic, Prostacure, Viagra, Cialis, Yasmin, Gynera, Dostinex, Decadron, Betolvex, Alphintern, Fucidin, Diflucan, Zovirax, Tobrex`;
 
 const PROMPTS = {
-  rx: `أنت صيدلي مصري خبير في قراءة روشتات خطها وحش جداً - خط الدكاترة المصريين المستعجل والمشوش.
+  rx: `أنت صيدلي مصري خبير - اقرأ المكتوب حرفياً فقط، لا تخترع.
 
-مهمتك: حتى لو الخط وحش ومش واضح، حاول تقرّب الكلام وتخمّن أفضل تخمين - لا تترك الروشتة بدون محاولة. المستخدم طلب صراحة: "حتى لو الخط مش واضح حاول تقرب".
+مهمتك: انسخ ما تراه تحت R/ حرفياً. لو غير واضح اتركه فارغ - ممنوع اختراع أدوية من تخصص العيادة.
 
 ## هذه صورة روشتة مصرية (مصورة بموبايل، قد تكون مهزوزة/مظلمة/بعيدة/فيها حواف سوداء). افعل الآتي:
 
@@ -35,7 +35,7 @@ const PROMPTS = {
 2. حاول تصحيحه لأسماء أدوية حقيقية مصرية (correctedText) - غيّر الحروف المشوهة لأقرب اسم دواء مصري معروف من القائمة المرجعية أدناه.
 3. خمّن الأدوية (predictedDrugs) - حتى لو الثقة منخفضة، حاول! لا تتركها فارغة إلا لو الورقة فعلاً بيضاء بدون أي كتابة يدوية.
 
-## قائمة مرجعية أدوية مصرية (استخدمها للتصحيح فقط - لا تخترع منها إلا لو الحروف قريبة):
+## قائمة مرجعية أدوية مصرية (صحح لها فقط لو الحروف مطابقة - ركز على Vonaspire/Constipride/Spasmodigestin لو تشبه المكتوب):
 ${EGYPT_BRANDS_HINT}
 - لو قرأت حروف قريبة من اسم في القائمة، صححه للقائمة (مثال: "Augmntin" -> "Augmentin 1g", "Panadoll" -> "Panadol Extra", "Cataflm" -> "Cataflam 50")
 
@@ -63,7 +63,7 @@ ${EGYPT_BRANDS_HINT}
   "warnings": ["لو الصورة بعيدة/مهزوزة اذكر نصيحة، لكن لا تمنع التخمين"]
 }
 
-تذكير: حتى لو الخط وحش، خمّن! المستخدم يفضّل تخمين بثقة منخفضة على ترك المصفوفة فارغة. استخدم القائمة المصرية كمصحح.`,
+تذكير: لا تخمن Augmentin/Panadol إلا لو قرأت حروفه. لو الفراغمنت <4 حروف اترك predictedDrugs فارغ.`,
 
   lab: `أنت أخصائي تحاليل طبية خبير + خبير OCR دقيق جداً. هذه صورة تقرير تحاليل مخبرية (قد تكون مطبوعة أو مصورة بكاميرا).
 
