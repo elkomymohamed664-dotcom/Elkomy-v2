@@ -24,9 +24,10 @@ export default function EgyptMatchPanel(){
         <input value={frag} onChange={e=>setFrag(e.target.value)} onKeyDown={e=>e.key==="Enter"&&search()} placeholder="مثال: ogmantin / بروفين / cataflm" className="input-field flex-1" />
         <button onClick={search} disabled={loading||!frag.trim()} className="btn-primary text-sm px-5 disabled:opacity-50">{loading?"⏳":"🔍 طابق"}</button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {["ogmantin","Panadol","Cataflm","Zithromx","konkor"].map(ex=>(
-          <button key={ex} onClick={()=>{setFrag(ex); setTimeout(()=>search(),50);}} className="chip text-xs">{ex}</button>
+      <div className="text-[10px] text-white/40 mt-3">👇 أمثلة أخطاء OCR مقصودة للتجربة (اضغطي وشوفي التصحيح):</div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {["ogmantin→Augmentin","Cataflm→Cataflam","Zithromx→Zithromax","konkor→Concor","Panadol✓"].map(ex=>(
+          <button key={ex} onClick={()=>{const typo=ex.split("→")[0].replace("✓",""); setFrag(typo); setTimeout(()=>search(),50);}} className="chip text-xs">{ex}</button>
         ))}
       </div>
       {matches.length>0 && (

@@ -39,7 +39,7 @@ export default function EgyptDBPage(){
         <div className="space-y-3">
           <div className="glass-card p-4">
             <h3 className="font-black text-sm">🔍 بحث بالمطابقة الضبابية</h3>
-            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="جرب: ogmantin / بروفين / zithromax" className="input-field mt-3" />
+            <input value={q} onChange={e=>setQ(e.target.value)} placeholder="جرب: ogmantin (غلط مقصود لـ Augmentin) / بروفين" className="input-field mt-3" />
             <div className="text-[11px] text-white/40 mt-2 leading-relaxed">نكتب جزء من الاسم كما قرأه OCR — نعرض أقرب 5 أسماء مع نسبة ثقة، ولا نختار تلقائياً.</div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {["ogmantin","Panadol","Brufen","Zithromax","Flagyl","konkor"].map(ex=>(
