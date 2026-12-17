@@ -141,7 +141,7 @@ async function callGroqVision(apiKey: string, model: string, prompt: string, dat
     });
     if (!res.ok) {
       const txt = await res.text();
-      if (/model|not_found|decommissioned|does not exist/i.test(txt)) return null;
+      if (/model|not_found|decommissioned|does not exist|invalid_request|must be a string/i.test(txt)) return null;
       throw new Error(`Groq Vision ${res.status}: ${txt.slice(0, 500)}`);
     }
     const data = await res.json();
