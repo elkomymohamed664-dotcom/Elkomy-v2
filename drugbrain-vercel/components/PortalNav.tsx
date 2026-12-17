@@ -9,6 +9,9 @@ const LINKS = [
   { href: "/lab", label: "التحاليل", icon: "🩸", desc: "تفسير" },
   { href: "/drugs", label: "الأدوية", icon: "💊", desc: "بحث" },
   { href: "/interactions", label: "التعارضات", icon: "⚠️", desc: "فحص" },
+  { href: "/explorer", label: "المستكشف 3D", icon: "🧬", desc: "جزيئات" },
+  { href: "/pharmacology", label: "علم الأدوية", icon: "📖", desc: "MOA·SAR·PK" },
+  { href: "/cases", label: "الحالات", icon: "🎮", desc: "محاكي" },
   { href: "/chat", label: "المساعد", icon: "💬", desc: "اسأل" },
   { href: "/history", label: "سجلي", icon: "📜", desc: "المحفوظات" },
 ];

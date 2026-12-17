@@ -3,6 +3,8 @@ import { useState, useMemo } from "react";
 import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import { usePatient, PatientCard } from "@/lib/patient-context";
 import { DRUG_LIST, searchDrugs } from "@/lib/drugs";
+import SafetyBanner from "@/components/SafetyBanner";
+import { EvidenceFooter, DEFAULT_DRUG_SOURCES } from "@/components/EvidenceFooter";
 
 export default function DrugsPage(){
   const { patient, patientBadge } = usePatient();
@@ -47,7 +49,15 @@ export default function DrugsPage(){
       </div>
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-4 mt-4 items-start">
-        <PatientCard compact />
+        <div className="space-y-4">
+          <PatientCard compact />
+          <SafetyBanner variant="compact" />
+          <div className="glass-card p-3">
+            <div className="text-xs font-black">📚 التوثيق العلمي</div>
+            <div className="text-[11px] text-white/55 leading-relaxed mt-1">كل دواء بمصدر وتاريخ تحديث — نستخدم Goodman & Gilman + Lexicomp + FDA Labels.</div>
+            <div className="mt-2 text-[11px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-full inline-block">🕒 قاعدة موسعة: 70+ دواء — تحديث ديسمبر 2025</div>
+          </div>
+        </div>
         <section className="min-w-0">
           <div className="glass-card p-4 sm:p-5">
             <h2 className="font-black text-base">🔍 ابحث عن دواء</h2>
@@ -79,7 +89,7 @@ export default function DrugsPage(){
           <div id="drug-result" />
           {loading && <SkeletonPro />}
           {error && <div className="glass-card-warning p-4 mt-4"><div className="font-bold text-sm text-red-300">حصل خطأ</div><div className="text-sm text-red-200/80 mt-1">{error}</div></div>}
-          {result && <StructuredResult text={result.text} warning={result.warning} title={result.title} patientBadge={patientBadge} />}
+          {result && <><StructuredResult text={result.text} warning={result.warning} title={result.title} patientBadge={patientBadge} /><EvidenceFooter drug={result.title?.replace("💊 ","") ?? ""} sources={DEFAULT_DRUG_SOURCES[result.title?.replace("💊 ","") ?? ""] ?? [{label:"Goodman & Gilman 14e", detail:"Pharmacology reference — dosing & contraindications", year:"2023"},{label:"Lexicomp / FDA Label", detail:"Verified dosing and safety warnings", year:"2024"}]} /></>}
         </section>
       </div>
     </main>

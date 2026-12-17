@@ -3,6 +3,7 @@ import { useState } from "react";
 import OcrUpload from "@/components/OcrUpload";
 import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import { usePatient, PatientCard } from "@/lib/patient-context";
+import SafetyBanner from "@/components/SafetyBanner";
 
 export default function LabPage(){
   const { patient, patientBadge } = usePatient();
@@ -45,7 +46,14 @@ export default function LabPage(){
       </div>
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-4 mt-4 items-start">
-        <PatientCard compact />
+        <div className="space-y-4">
+          <PatientCard compact />
+          <SafetyBanner variant="compact" />
+          <div className="glass-card p-3">
+            <div className="text-xs font-black">🛡️ حدود التفسير</div>
+            <div className="text-[11px] text-white/55 leading-relaxed mt-1">لا نشخّص مرض من رقم واحد — نربط النتائج بالأعراض والتاريخ. أي قيمة حرجة = إحالة فورية للطبيب.</div>
+          </div>
+        </div>
         <section className="min-w-0">
           <div className="glass-card p-4 sm:p-5">
             <h2 className="font-black">📸 ارفع صورة التحليل</h2>

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import { usePatient, PatientCard } from "@/lib/patient-context";
+import SafetyBanner from "@/components/SafetyBanner";
 
 export default function InteractionsPage(){
   const { patient, patientBadge } = usePatient();
@@ -42,7 +43,14 @@ export default function InteractionsPage(){
       </div>
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-4 mt-4 items-start">
-        <PatientCard compact />
+        <div className="space-y-4">
+          <PatientCard compact />
+          <SafetyBanner variant="compact" />
+          <div className="glass-card p-3">
+            <div className="text-xs font-black">⚠️ تصنيف الخطورة</div>
+            <div className="text-[11px] text-white/55 leading-relaxed mt-1">كل تفاعل مصنف: 🔴 خطر عالي · 🟠 متوسط · 🟢 بسيط — مع السبب (PK/PD) والمصدر.</div>
+          </div>
+        </div>
         <section className="min-w-0">
           <div className="glass-card p-4 sm:p-5">
             <h2 className="font-black">🧪 أدخل أدويتك</h2>

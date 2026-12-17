@@ -3,6 +3,8 @@ import { useState } from "react";
 import OcrUpload from "@/components/OcrUpload";
 import StructuredResult, { SkeletonPro } from "@/components/StructuredResult";
 import { usePatient, PatientCard } from "@/lib/patient-context";
+import SafetyBanner from "@/components/SafetyBanner";
+import { ConfidenceLegend } from "@/components/ConfidenceMeter";
 
 export default function RxPage(){
   const { patient, patientBadge } = usePatient();
@@ -48,14 +50,22 @@ export default function RxPage(){
       </div>
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-4 mt-4 items-start">
-        <PatientCard compact />
+        <div className="space-y-4">
+          <PatientCard compact />
+          <SafetyBanner variant="compact" />
+          <div className="glass-card p-3">
+            <div className="text-xs font-black">🎯 نظام الثقة الجديد</div>
+            <div className="text-[11px] text-white/50 leading-relaxed mt-1">كل دواء يظهر بنسبة ثقة + الحروف المقروءة → راجع يدوياً لو &lt;50%</div>
+            <div className="mt-2"><ConfidenceLegend /></div>
+          </div>
+        </div>
         <section className="min-w-0">
           <div className="glass-card p-4 sm:p-5">
             <h2 className="font-black">📸 ارفع صورة الروشتة</h2>
-            <p className="text-xs text-white/50 mt-1">هنقرأها مرتين (أصلية + محسّنة sharpen) ونفلتر الهبد أوتوماتيك</p>
+            <p className="text-xs text-white/50 mt-1">هنقرأها مرتين (أصلية + محسّنة sharpen) ونفلتر الهبد أوتوماتيك — مع نسبة ثقة حقيقية ومراجعة</p>
             <OcrUpload label="📸 ارفع صورة الروشتة" value={rxText} onChange={setRxText} placeholder="أو اكتب نص الروشتة يدوياً: Panadol 500mg 3× يومياً..." />
             <button disabled={loading || !rxText.trim()} onClick={analyze} className="btn-primary w-full sm:w-auto disabled:opacity-50 mt-3">{loading?"⏳ جاري التحليل...":"🚀 حلل الروشتة"}</button>
-            <div className="text-[11px] text-white/30 mt-2">💡 نصيحة: قرّب الكاميرا، اقص الحواف السوداء، إضاءة قوية — هتشوف بادج "قرأ: ..." لكل دواء</div>
+            <div className="text-[11px] text-white/30 mt-2">💡 نصيحة: قرّب الكاميرا، اقص الحواف السوداء، إضاءة قوية — هتشوف بادج "قرأ: ... + % ثقة" لكل دواء</div>
           </div>
 
           <div id="rx-result" />
