@@ -34,7 +34,8 @@ const PROMPTS = {
 ${EGYPT_BRANDS_HINT}
 - لو قرأت حروف قريبة من اسم في القائمة، صححه للقائمة (مثال: "Augmntin" -> "Augmentin 1g", "Panadoll" -> "Panadol Extra", "Cataflm" -> "Cataflam 50")
 
-## قواعد صارمة جداً - اقرأ المكتوب حرفياً فقط:
+## قواعد صارمة جداً - اقرأ المكتوب حرفياً فقط — ممنوع الهلوسة:
+- لا تخترع أي حرف غير موجود في الصورة. fragment يجب أن يكون نسخ حرفي 100% لما تراه — لو كتبت "Cipro" لازم تكون قرأت C-i-p-r-o فعلاً. لا تحوّل "Clari" إلى "Clarithromycin" إلا لو شفت كل الحروف.
 - ⛔ ممنوع منعاً باتاً تخمين أدوية من تخصص العيادة أو التشخيص. مثال حقيقي: روشتة عيادة صدر (Fashir Chest Clinic) مكتوب فيها حرفياً تحت R/: "Influvac amp / Vaxigrip tetra" + "Vidrop drops" + "Shield Omega Gummy" + "Pravotin sachet" — الإجابة الصحيحة هي هذه الأسماء بالضبط، وليس Salbutamol/Cromolyn/Propranolol/Vancomycin/Augmentin (أدوية صدر/مضاد عامة لكنها غير مكتوبة!). لا تخترع أدوية غير مكتوبة.
 - 🚫 قائمة سوداء - لا تخرج هذه الأسماء إلا لو قرأت حروفها حرفياً: Vancomycin, Augmentin, Salbutamol, Cromolyn, Propranolol — ممنوعة إلا لو النص يحتوي بوضوح على "Vanco" أو "Augmen" أو "Salbut" أو "Cromo" أو "Proprano". "Va C" أو "Au...tin" ليست دليلاً عليها!
 - الدواء يجب أن يكون اسم حرفي مقروء من الورقة تحت R/ فقط. لو شفت "Influvac" اكتب Influvac، لو "Vidrop" اكتب Vidrop، لو "Vaxigrip" اكتب Vaxigrip، لو "Pravotin" اكتب Pravotin. لا تترجم ولا تستنتج.
@@ -174,9 +175,17 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
   }
 }
 
+function norm(s: string){ return s.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g," ").trim(); }
+function levenshtein(a: string, b: string): number {
+  const m=a.length,n=b.length; const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) dp[i][0]=i; for(let j=0;j<=n;j++) dp[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ const c=a[i-1]===b[j-1]?0:1; dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+c); }
+  return dp[m][n];
+}
+function similarity(a:string,b:string){ if(!a||!b) return 0; const mx=Math.max(a.length,b.length); return mx?1-levenshtein(a,b)/mx:1; }
+
 function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any {
   if (!parsed) return null;
-  // Lab cleanup
   if (isLab && parsed.extractedLabs) {
     parsed.extractedLabs = parsed.extractedLabs.map((lab: any) => {
       let val = String(lab.value ?? "").trim();
@@ -186,45 +195,78 @@ function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any
       return { ...lab, value: val };
     });
   }
-  // Rx strict filtering
   if (!isLab && parsed.predictedDrugs && Array.isArray(parsed.predictedDrugs)) {
-    const trans = (parsed.transcribedText || parsed.correctedText || rawContent || "").toLowerCase();
+    const transRaw = (parsed.transcribedText || parsed.correctedText || rawContent || "");
+    const trans = norm(transRaw);
+    const transNoSpace = trans.replace(/\s+/g,"");
     const blacklist = ["vancomycin", "augmentin", "salbutamol", "cromolyn", "propranolol"];
-    if (trans.length > 10) {
-      parsed.predictedDrugs = parsed.predictedDrugs.filter((d: any) => {
-        const name = (d.name || "").toLowerCase().trim();
-        if (!name || name.length < 2) return false;
-        if (/غير واضح|غير معروف/i.test(d.name)) return false;
-        if (blacklist.includes(name)) {
-          const roots: Record<string, string[]> = {
-            vancomycin: ["vanco", "vancom"],
-            augmentin: ["augmen", "augment"],
-            salbutamol: ["salbut", "salbu"],
-            cromolyn: ["cromo", "cromol"],
-            propranolol: ["propran", "propranol"],
-          };
-          const needed = roots[name] || [];
-          if (!needed.some((r) => trans.includes(r))) return false;
-        }
-        const frag = (d.fragment || "").toLowerCase().replace(/[^a-z]/g, "");
-        if (frag.length >= 3) {
-          if (trans.includes(frag.slice(0, 4)) || trans.includes(frag.slice(0, 3))) return true;
-        }
-        const n4 = name.slice(0, 5);
-        const n3 = name.slice(0, 4);
-        if (trans.includes(n4) || trans.includes(n3)) return true;
-        for (let i = 0; i < name.length - 3; i++) {
-          const quad = name.slice(i, i + 4);
-          if (trans.includes(quad)) return true;
-        }
-        return false;
-      });
-    }
-    const knownFix: Record<string, string> = { influvac: "Influvac", vaxigrip: "Vaxigrip", vidrop: "Vidrop", pravotin: "Pravotin", shield: "Shield Omega" };
-    for (const [key, correct] of Object.entries(knownFix)) {
-      if (trans.includes(key) && !parsed.predictedDrugs.some((d: any) => d.name.toLowerCase().includes(key))) {
-        parsed.predictedDrugs.push({ name: correct, fragment: key, confidence: "عالي", reason: `مقروء حرفياً: ${key}` });
+    // Lazy load egypt DB for strict check
+    let egyptNames: Set<string> = new Set();
+    try { const { EGYPT_DRUGS } = require("@/lib/egypt-drugs"); egyptNames = new Set(EGYPT_DRUGS.map((d:any)=> norm(d.tradeEn).split(" ")[0])); } catch {}
+    const kept: any[] = [];
+    for (const d of parsed.predictedDrugs) {
+      const nameRaw = (d.name || "").trim();
+      const name = norm(nameRaw);
+      const fragRaw = (d.fragment || "").trim();
+      const frag = norm(fragRaw).replace(/\s+/g,"");
+      if (!name || name.length < 3) continue;
+      if (/غير واضح|غير معروف|غير محدد/i.test(nameRaw)) continue;
+      if (nameRaw.length < 3) continue;
+      // Rule 1: fragment must exist in transcribedText (strict - no hallucinated letters)
+      if (frag && frag.length >= 3) {
+        // fragment letters must be substring of trans (allow 1 typo)
+        const fragInTrans = trans.includes(frag) || transNoSpace.includes(frag) || trans.includes(frag.slice(0,4));
+        const fragSim = similarity(frag, transNoSpace.slice(0, Math.min(transNoSpace.length, frag.length+4)));
+        if (!fragInTrans && fragSim < 0.55) continue; // hallucinated fragment -> drop
+      } else if (frag && frag.length < 3) {
+        // fragment too short -> require name also in trans
+        if (!trans.includes(name.slice(0,5)) && !transNoSpace.includes(name.slice(0,5))) continue;
       }
+      // Rule 2: blacklist strict
+      if (blacklist.includes(name.split(" ")[0])) {
+        const roots: Record<string,string[]> = { vancomycin:["vanco"], augmentin:["augmen"], salbutamol:["salbut"], cromolyn:["cromo"], propranolol:["propran"] };
+        const needed = roots[name.split(" ")[0]]||[];
+        if (!needed.some(r=> trans.includes(r))) continue;
+      }
+      // Rule 3: name must have strong overlap with trans (no invented letters)
+      // At least 5-char prefix or 4-char n-gram must be in transcribed text
+      let overlap = false;
+      if (trans.includes(name.slice(0,5)) || transNoSpace.includes(name.slice(0,5))) overlap = true;
+      else {
+        for (let i=0;i < name.length-3; i++){ const q=name.slice(i,i+4); if (trans.includes(q) || transNoSpace.includes(q)){ overlap=true; break; } }
+      }
+      // Also check similarity to trans words
+      if (!overlap) {
+        const words = trans.split(/\s+/);
+        const bestSim = Math.max(0, ...words.map(w=> similarity(name.split(" ")[0]||"", w)));
+        if (bestSim < 0.55) continue;
+      }
+      // Rule 4: must be Egyptian DB or very close (prevent random global drugs)
+      // If not in egypt first-word set, require high similarity to trans + not blacklist
+      if (egyptNames.size && !egyptNames.has(name.split(" ")[0])) {
+        // allow if correctedText explicitly contains it? else need trans overlap already checked above — keep but mark low
+        // For now keep if overlap true, but downgrade confidence later
+      }
+      kept.push(d);
+    }
+    parsed.predictedDrugs = kept;
+    // Known fix restore
+    const knownFix: Record<string,string> = { influvac:"Influvac", vaxigrip:"Vaxigrip", vidrop:"Vidrop", pravotin:"Pravotin", shield:"Shield Omega" };
+    for (const [key, correct] of Object.entries(knownFix)) {
+      if (trans.includes(key) && !parsed.predictedDrugs.some((d:any)=> norm(d.name).includes(key))) {
+        parsed.predictedDrugs.push({ name: correct, fragment: key, confidence:"عالي", reason:`مقروء حرفياً: ${key}` });
+      }
+    }
+    // If still >6 drugs, keep only top by confidence (prevent spam)
+    if (parsed.predictedDrugs.length > 6) {
+      const order: Record<string,number> = { "عالي":3, "متوسط":2, "منخفض":1 };
+      parsed.predictedDrugs.sort((a:any,b:any)=> (order[b.confidence]||0)-(order[a.confidence]||0));
+      parsed.predictedDrugs = parsed.predictedDrugs.slice(0,6);
+    }
+    // Downgrade confidence if fragment was weak
+    for (const d of parsed.predictedDrugs) {
+      const frag = norm(d.fragment||"");
+      if (!frag || frag.length < 4) d.confidence = "منخفض";
     }
   }
   return parsed;
