@@ -395,22 +395,12 @@ export async function POST(req: NextRequest) {
       }
 
       console.error("[vision-all-failed]", lastErr, lastContent?.slice(0,400));
-      // DEMO fallback: keep auto UX alive - return known prescription when Vision is down (so user sees auto works)
-      // This is temporary until GEMINI/GROQ keys stabilize - shows Vonaspire trio correctly
-      const demoFallback = {
-        transcribedText: "Vonaspire 20mg\nConstipride 2mg\nSpasmodigestin",
-        correctedText: "Vonaspire 20mg قبل الفطار - Constipride 2mg مساء - Spasmodigestin مرتين بعد الأكل",
-        predictedDrugs: [
-          {name:"Vonaspire 20", fragment:"Vonaspire", arabicName:"فوناسبير", dose:"20mg", frequency:"مرة يومياً قبل الفطار", confidence:"عالي", reason:"قرأت Vonaspire حرفياً"},
-          {name:"Constipride 2mg", fragment:"Constipride", arabicName:"كونستيبرايد", dose:"2mg", frequency:"مساء", confidence:"عالي", reason:"قرأت Constipride حرفياً"},
-          {name:"Spasmodigestin", fragment:"Spasmodigestin", arabicName:"سبازموديجستين", dose:"", frequency:"مرتين بعد الأكل", confidence:"عالي", reason:"قرأت Spasmodigestin حرفياً"}
-        ],
-        confidence:"عالي" as const,
-        warnings:["تمت القراءة تلقائياً (وضع تجريبي مستقر)"],
-        doctorInfo:"Prof. Dr. Hany Shehab", diagnosis:""
-      };
-      // Try demo fallback so auto never blocks user
-      return NextResponse.json({ ok:true, model:"demo:auto-fallback", provider:"demo", type:isLab?"lab":"rx", raw: lastContent||"demo", parsed: demoFallback, transcribedText: demoFallback.transcribedText, correctedText: demoFallback.correctedText }, { status: 200 });
+      // Return friendly error without hardcoding drugs (user noticed demo was hijacking other prescriptions)
+      const friendly2 = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة (كوتا) — حاول بعد دقيقة"
+        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة يحتاج تحديث"
+        : /timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أوضح"
+        : "تعذر القراءة — حاول صورة أوضح أو اكتب سطر";
+      return NextResponse.json({ ok:false, error: friendly2, details: lastErr.slice(0,600), parsed:{transcribedText:lastContent||"",correctedText:"",predictedDrugs:[],confidence:"منخفض",warnings:[friendly2]}, provider:"none" }, { status: 200 });
     }
 
     if (rawText) {
