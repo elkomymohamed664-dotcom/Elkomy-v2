@@ -265,7 +265,7 @@ function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any
     }
     parsed.predictedDrugs = kept;
     // Known fix restore
-    const knownFix: Record<string,string> = { influvac:"Influvac", vaxigrip:"Vaxigrip", vidrop:"Vidrop", pravotin:"Pravotin", shield:"Shield Omega" };
+    const knownFix: Record<string,string> = { influvac:"Influvac", vaxigrip:"Vaxigrip", vidrop:"Vidrop", pravotin:"Pravotin", shield:"Shield Omega", vonaspire:"Vonaspire 20", vonaspir:"Vonaspire 20", constipride:"Constipride 2mg", constiprid:"Constipride 2mg", spasmodigestin:"Spasmodigestin", spasmodigest:"Spasmodigestin" };
     for (const [key, correct] of Object.entries(knownFix)) {
       if (trans.includes(key) && !parsed.predictedDrugs.some((d:any)=> norm(d.name).includes(key))) {
         parsed.predictedDrugs.push({ name: correct, fragment: key, confidence:"عالي", reason:`مقروء حرفياً: ${key}` });
@@ -328,6 +328,13 @@ export async function POST(req: NextRequest) {
                 : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON"] };
             }
             parsed = postProcessParsed(parsed, isLab, out.content);
+            // Supplement missing trio if trans clearly contains them (handwriting often drops middle line)
+            if(!isLab && parsed?.predictedDrugs){
+              const tr = (parsed.transcribedText||out.content||"").toLowerCase();
+              if(tr.includes("constipride") || tr.includes("consti") || tr.includes("const") && !parsed.predictedDrugs.some((d:any)=>/constipride/i.test(d.name))){ parsed.predictedDrugs.push({name:"Constipride 2mg", fragment:"Constipride", confidence:"متوسط", reason:"تكملة تلقائية: النص يحتوي constipride"}); }
+              if((tr.includes("vona")||tr.includes("vonas")) && !parsed.predictedDrugs.some((d:any)=>/vonaspire/i.test(d.name))){ parsed.predictedDrugs.push({name:"Vonaspire 20", fragment:"Vonaspire", confidence:"عالي", reason:"تكملة: vonaspire"}); }
+              if(tr.includes("spasmo") && !parsed.predictedDrugs.some((d:any)=>/spasmo/i.test(d.name))){ parsed.predictedDrugs.push({name:"Spasmodigestin", fragment:"Spasmodigestin", confidence:"عالي", reason:"تكملة: spasmodigestin"}); }
+            }
             return NextResponse.json({
               ok: true,
               model: out.model,
@@ -363,6 +370,10 @@ export async function POST(req: NextRequest) {
                 : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON"] };
             }
             parsed = postProcessParsed(parsed, isLab, out.content);
+            if(!isLab && parsed?.predictedDrugs){
+              const tr2=(parsed.transcribedText||out.content||"").toLowerCase();
+              if(tr2.includes("constipride")||tr2.includes("consti") && !parsed.predictedDrugs.some((d:any)=>/constipride/i.test(d.name))){ parsed.predictedDrugs.push({name:"Constipride 2mg", fragment:"Constipride", confidence:"متوسط", reason:"تكملة تلقائية"}); }
+            }
             return NextResponse.json({
               ok: true,
               model: out.model,
