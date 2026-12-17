@@ -152,10 +152,19 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       }
       setOcrStatus("⚠️ Vision لم يستخرج بيانات — نجرب OCR التقليدي...");
     } catch (e:any) {
-      setOcrStatus(`⚠️ Vision غير متاح (${e?.message?.slice(0,80) || "خطأ"}) — نجرب OCR التقليدي...`);
+      const fullMsg = e?.message?.slice(0,400) || "خطأ غير معروف";
+      setOcrStatus(`❌ Vision فشل: ${fullMsg} — حاول صورة أوضح (اقص الحواف، إضاءة قوية) أو أعد المحاولة`);
+      setOcrBusy(false);
+      // لا نعمل fallback لـ Tesseract في وضع الروشتة لأنه يطلع NERA/Vonage هلوسة
+      if (!isLab) return;
+      // للتحاليل المطبوعة فقط نجرب Tesseract
     }
 
-    // Fallback: Tesseract with LAB-specific mode
+    // Fallback: Tesseract - للتحاليل فقط (الروشتة بخط يد لا تستخدمه)
+    if (!isLab) {
+      setOcrBusy(false);
+      return;
+    }
     try {
       setOcrProgress(0);
       setOcrStatus(isLab ? "⏳ قراءة جدول التحاليل..." : "⏳ OCR التقليدي...");

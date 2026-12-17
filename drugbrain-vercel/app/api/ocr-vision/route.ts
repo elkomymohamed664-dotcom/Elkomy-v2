@@ -6,12 +6,10 @@ export const maxDuration = 60;
 
 const GROQ_MODELS = [
   "meta-llama/llama-4-maverick-17b-128e-instruct",
+  // scout deprecated 2026-07-17, keep as fallback but expect fail
   "meta-llama/llama-4-scout-17b-16e-instruct",
   "llama-3.2-90b-vision-preview",
   "llama-3.2-11b-vision-preview",
-  // fallbacks if above deprecated (Groq deprecated scout July 2026)
-  "openai/gpt-oss-120b",
-  "openai/gpt-oss-20b",
 ];
 
 const GEMINI_MODELS = [
