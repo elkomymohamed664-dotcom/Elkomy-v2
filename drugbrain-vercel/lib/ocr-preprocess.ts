@@ -86,7 +86,7 @@ export async function preprocessImage(file: File, mode: "rx" | "lab" = "rx"): Pr
       const ctx = canvas.getContext("2d")!;
 
       // Scale: labs need higher res for small numbers, rx needs higher for handwriting
-      const targetSize = mode === "lab" ? 2200 : 2000;
+      const targetSize = mode === "lab" ? 2200 : 2400; // ↑ for difficult handwriting
       const scale = Math.max(1, targetSize / Math.max(sw, sh));
       canvas.width = Math.round(sw * scale);
       canvas.height = Math.round(sh * scale);
@@ -116,7 +116,7 @@ export async function preprocessImage(file: File, mode: "rx" | "lab" = "rx"): Pr
         for (let i = 0; i < d.length; i += 4) {
           const r = d[i], g = d[i+1], b = d[i+2];
           let gray = 0.299 * r + 0.587 * g + 0.114 * b;
-          gray = (gray - 118) * 1.60 + 128;
+          gray = (gray - 110) * 1.75 + 128; // stronger for faint difficult handwriting
           gray = Math.max(0, Math.min(255, gray));
           if (gray > 185) gray = 255;
           else if (gray < 72) gray = Math.max(0, gray * 0.80);
