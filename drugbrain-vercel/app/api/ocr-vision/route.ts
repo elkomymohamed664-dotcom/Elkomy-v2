@@ -6,10 +6,12 @@ export const maxDuration = 60;
 
 const GROQ_MODELS = [
   "meta-llama/llama-4-maverick-17b-128e-instruct",
-  // scout deprecated 2026-07-17, keep as fallback but expect fail
   "meta-llama/llama-4-scout-17b-16e-instruct",
   "llama-3.2-90b-vision-preview",
   "llama-3.2-11b-vision-preview",
+  // non-vision text fallback (will fail on image but helps surface real error)
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
 ];
 
 const GEMINI_MODELS = [
@@ -158,7 +160,7 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: base64 } }] }],
         generationConfig: { temperature: isLab ? 0.1 : 0.2, maxOutputTokens: isLab ? 3500 : 2800 },
