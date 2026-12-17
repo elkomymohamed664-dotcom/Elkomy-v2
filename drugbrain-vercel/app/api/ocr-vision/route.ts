@@ -154,7 +154,7 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }],
+        contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: base64 } }] }],
         generationConfig: { temperature: isLab ? 0.1 : 0.2, maxOutputTokens: isLab ? 3500 : 2800 },
       }),
       signal: controller.signal,
