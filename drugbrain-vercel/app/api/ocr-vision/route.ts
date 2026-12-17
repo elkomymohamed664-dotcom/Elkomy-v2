@@ -9,12 +9,18 @@ const GROQ_MODELS = [
   "meta-llama/llama-4-scout-17b-16e-instruct",
   "llama-3.2-90b-vision-preview",
   "llama-3.2-11b-vision-preview",
+  // fallbacks if above deprecated (Groq deprecated scout July 2026)
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
 ];
 
 const GEMINI_MODELS = [
   "gemini-2.0-flash",
-  "gemini-1.5-pro",
+  "gemini-2.0-flash-001",
   "gemini-1.5-flash",
+  "gemini-1.5-flash-latest",
+  "gemini-1.5-pro",
+  "gemini-1.5-pro-latest",
 ];
 
 // Egyptian reference snippet for prompt correction - top 80 most common brands

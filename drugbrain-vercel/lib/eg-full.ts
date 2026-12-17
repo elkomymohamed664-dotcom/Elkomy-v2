@@ -31,10 +31,16 @@ function getDataPath() {
 
 export function loadFullDB(): EgDrugFull[] {
   if (CACHE) return CACHE;
-  const p = getDataPath();
-  const raw = fs.readFileSync(p, "utf-8");
-  CACHE = JSON.parse(raw) as EgDrugFull[];
-  return CACHE!;
+  try {
+    const p = getDataPath();
+    const raw = fs.readFileSync(p, "utf-8");
+    CACHE = JSON.parse(raw) as EgDrugFull[];
+    return CACHE!;
+  } catch (e) {
+    console.warn("[eg-full] DB not found, fallback to empty", e);
+    CACHE = [];
+    return CACHE;
+  }
 }
 
 function normalizeToken(s: string): string {
