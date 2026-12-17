@@ -1,0 +1,11 @@
+streamlit
+numpy
+Pillow
+langchain-community
+langchain-huggingface
+langchain-groq
+faiss-cpu
+easyocr
+sentence-transformers
+pypdf
+markdown
