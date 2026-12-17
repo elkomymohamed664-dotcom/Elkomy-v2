@@ -165,7 +165,7 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
     });
     if (!res.ok) {
       const txt = await res.text();
-      if (/not_found|unsupported|NOT_FOUND|does not exist/i.test(txt)) return null;
+      if (/not_found|unsupported|NOT_FOUND|does not exist|permission|PERMISSION|API_KEY|400|403/i.test(txt)) return null;
       throw new Error(`Gemini ${res.status}: ${txt.slice(0, 600)}`);
     }
     const data = await res.json();
@@ -383,13 +383,14 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Friendly fallback: never expose raw API JSON to user
-      const friendly = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة حالياً (كوتا) — حاول بعد دقيقة"
-        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة منتهي — تواصل مع الدعم"
-        : /timeout|Timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أصغر أو قص الحواف"
-        : lastErr.slice(0,200) || "تعذر القراءة";
+      // Instead of hard 500, return 200 with guidance so UI can still offer Auto-retry
+      const friendly = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة (كوتا) — سيعاد تلقائياً"
+        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة يحتاج تحديث — استخدم الإدخال اليدوي مؤقتاً"
+        : /timeout|Timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أوضح"
+        : "تعذر القراءة التلقائية";
       console.error("[vision-all-failed]", lastErr, lastContent?.slice(0,400));
-      return NextResponse.json({ error: `تعذر القراءة التلقائية: ${friendly} — يمكنك كتابة الأدوية يدوياً وسيعمل التحليل فوراً.`, details: lastErr.slice(0,600) }, { status: 500 });
+      // Return 200 with transcribed fallback so manual textarea is pre-filled with hint
+      return NextResponse.json({ ok:false, error: friendly, details: lastErr.slice(0,600), parsed:{transcribedText:lastContent||"",correctedText:"",predictedDrugs:[],confidence:"منخفض",warnings:[friendly]}, provider:"none" }, { status: 200 });
     }
 
     if (rawText) {

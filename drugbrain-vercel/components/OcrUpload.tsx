@@ -154,8 +154,9 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
     } catch (e:any) {
       const raw = e?.message || "";
       // Extract friendly part before details
-      const friendly = raw.includes("تعذر القراءة التلقائية") ? raw.split(" — ")[0] : raw.slice(0,200);
-      setOcrStatus(`⚠️ ${friendly} — اكتب الأدوية يدوياً في المربع أدناه وسيعمل التحليل فوراً ✨`);
+      // If server returned ok:false with 200, show gentle suggestion + keep auto button visible
+      const friendly = raw.includes("تعذر القراءة التلقائية") || raw.includes("الخدمة مشغولة") ? raw : raw.slice(0,250);
+      setOcrStatus(`⚠️ ${friendly} — جرب تصوير أوضح أو اكتب سطر واحد وسيكمل الأوتو ✨`);
       // keep raw for console, but don't scare user
       console.error("[vision-fail]", raw);
       setOcrBusy(false);
