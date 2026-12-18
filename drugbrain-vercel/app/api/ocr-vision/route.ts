@@ -21,12 +21,12 @@ const GEMINI_MODELS = [
 // Concise hint - only most ambiguous / cardiac cases, rest from 27k DB dynamically
 const EGYPT_HINT_SHORT = `Carvid/Carvedilol, Dilatrend, Concor/Bisoprolol, Tareg/Valsartan/Diovan, Eraloner/Eplerenone, Empacoza/Empagliflozin/Jardiance, Atoreza/Ator+Ezetimibe, Examide/Torasemide, Lasix/Furosemide, Tritace/Ramipril, Coversyl/Perindopril, Plavix/Clopidogrel, Norvasc/Amlodipine, Vonaspire, Constipride, Spasmodigestin, Ventolin/Symbicort, Influvac/Vaxigrip, Vidrop, Augmentin, Panadol, Brufen, Cataflam`;
 
-const PROMPT_RX = `You are Egyptian pharmacist OCR expert. This is mobile photo of handwritten prescription (may be blurry/dark/tilted, with colored header and black borders).
+const PROMPT_RX = `You are Egyptian pharmacist OCR expert. This is VERY LOW QUALITY phone photo (landline phone, blurry, dark, far, tilted, with colored header and black borders) — YOU MUST STILL TRY.
 
-YOUR TASK — 3 steps:
-1) Ignore the printed header completely (clinic name/logo/doctor name/heart icon). Focus ONLY on handwritten text after R/ or Rx.
-2) Transcribe line-by-line EXACTLY what you see — even if messy. Keep Arabic instructions if visible (e.g. قرص بعد الفطار/يوميا). Preserve doses like 6.25mg, 40mg, 10/10mg.
-3) The prescription may contain 1 to 8 drugs — list each as separate line. Do not invent drugs.
+YOUR TASK — 3 steps (even if image is terrible, never return empty):
+1) Ignore the printed header completely (clinic name/logo/doctor name/heart icon). Focus ONLY on handwritten text after R/ or Rx — even if faint.
+2) Transcribe line-by-line EXACTLY what you see — even if messy/partial. Keep Arabic instructions (قرص بعد الفطار/يوميا). Preserve doses like 6.25mg, 40mg, 10/10mg. If blurry, guess with confidence منخفض — never leave transcribedText empty unless page is truly white.
+3) The prescription may contain 1 to 8 drugs — list each as separate line. Guess from visible letters even if 30% readable; confidence منخفض is OK.
 
 Return ONLY valid JSON (no extra text):
 {
@@ -42,11 +42,12 @@ Return ONLY valid JSON (no extra text):
 }
 
 Rules:
-- fragment must be literal copy of letters you saw.
-- Confidence عالي only if word fully readable, متوسط if half, منخفض if guess.
-- If image is empty/white, predictedDrugs = [].
+- fragment must be literal copy of letters you saw (even 3-4 letters).
+- Confidence عالي only if fully readable, متوسط if half, منخفض if blurry guess — منخفض is ALLOWED and preferred over empty.
+- Only if page is 100% white return predictedDrugs = []; otherwise always return at least 1 guess.
 - Use hint for correction: ${EGYPT_HINT_SHORT}
-- Example: "Carvid 6.25mg" not "Carvidol".`;
+- Example: "Carvid 6.25mg" not "Carvidol".
+- Even if image is tiny/far, zoom mentally and try — do not say "unclear".`;
 
 const PROMPT_LAB = `You are medical lab specialist + OCR expert. This is lab report photo.
 

@@ -85,9 +85,9 @@ export async function preprocessImage(file: File, mode: "rx" | "lab" = "rx"): Pr
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d")!;
 
-      // Scale: labs need higher res for small numbers, rx needs higher for handwriting
-      const targetSize = mode === "lab" ? 2200 : 2400; // ↑ for difficult handwriting
-      const scale = Math.max(1, targetSize / Math.max(sw, sh));
+      // Scale: labs 2200, rx 3000+ for landline-phone blurry handwriting (user: حتى لو تليفون أرضي)
+      const targetSize = mode === "lab" ? 2200 : 3200; // max for worst phone
+      const scale = Math.max(1.4, targetSize / Math.max(sw, sh)); // always upscale 1.4x even if already large
       canvas.width = Math.round(sw * scale);
       canvas.height = Math.round(sh * scale);
 
@@ -112,15 +112,15 @@ export async function preprocessImage(file: File, mode: "rx" | "lab" = "rx"): Pr
           if (brightness > 210) d[i] = d[i+1] = d[i+2] = 255;
         }
       } else {
-        // RX: adaptive handwriting enhancement with shadow removal + sharpen
+        // RX: aggressive for landline-phone (very blurry/dark) — stronger contrast + shadow kill
         for (let i = 0; i < d.length; i += 4) {
           const r = d[i], g = d[i+1], b = d[i+2];
           let gray = 0.299 * r + 0.587 * g + 0.114 * b;
-          gray = (gray - 110) * 1.75 + 128; // stronger for faint difficult handwriting
+          gray = (gray - 100) * 2.0 + 128; // 2.0 contrast for faint landline
           gray = Math.max(0, Math.min(255, gray));
-          if (gray > 185) gray = 255;
-          else if (gray < 72) gray = Math.max(0, gray * 0.80);
-          else if (gray > 155 && gray < 185) gray = 255;
+          if (gray > 175) gray = 255; // kill light gray background/shadow
+          else if (gray < 65) gray = Math.max(0, gray * 0.75); // deepen ink
+          else if (gray > 150 && gray < 175) gray = 255;
           d[i] = d[i+1] = d[i+2] = gray;
         }
         ctx.putImageData(imageData, 0, 0);
