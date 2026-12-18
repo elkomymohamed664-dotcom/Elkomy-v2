@@ -150,6 +150,8 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
         setOcrBusy(false);
         return;
       }
+      setOcrStatus("⚠️ Vision لم يستخرج بيانات — نحسن الصورة ونحاول تاني...");
+      try{ const timer3=setInterval(()=> setOcrProgress(p=> Math.min(90,p+2)),300); const enhancedData=await tryVision(true); clearInterval(timer3); if(enhancedData?.parsed?.predictedDrugs?.length || enhancedData?.parsed?.extractedLabs?.length){ const finalEnhanced=enhancedData.parsed.correctedText||enhancedData.parsed.transcribedText||""; if(finalEnhanced) onChange(finalEnhanced); setOcrProgress(100); if(isLab && enhancedData.parsed.extractedLabs){ setVisionLab(enhancedData.parsed); onLabData?.(enhancedData.parsed.extractedLabs||null); } else if(!isLab) setVisionRx(enhancedData.parsed); setEngine("vision"); setOcrStatus(`✅ Vision محسن — ${enhancedData.parsed.predictedDrugs?.length||enhancedData.parsed.extractedLabs?.length||0} عنصر`); setOcrBusy(false); return; } }catch{}
       setOcrStatus("⚠️ Vision لم يستخرج بيانات — نجرب OCR التقليدي...");
     } catch (e:any) {
       const raw = e?.message || "";
