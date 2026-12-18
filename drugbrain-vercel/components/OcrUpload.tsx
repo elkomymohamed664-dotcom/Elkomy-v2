@@ -155,21 +155,13 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       setOcrStatus("⚠️ Vision لم يستخرج بيانات — نجرب OCR التقليدي...");
     } catch (e:any) {
       const raw = e?.message || "";
-      // Extract friendly part before details
-      // If server returned ok:false with 200, show gentle suggestion + keep auto button visible
-      const friendly = raw.includes("تعذر القراءة التلقائية") || raw.includes("الخدمة مشغولة") ? raw : raw.slice(0,250);
-      setOcrStatus(`⚠️ ${friendly} — جرب تصوير أوضح أو اكتب سطر واحد وسيكمل الأوتو ✨`);
-      // keep raw for console, but don't scare user
       console.error("[vision-fail]", raw);
-      setOcrBusy(false);
-      if (!isLab) return;
+      // Don't return yet — try Tesseract fallback for rx too (better than nothing)
+      setOcrStatus(isLab ? `⚠️ فشل Vision — نجرب OCR التقليدي...` : `⚠️ Vision فشل (${raw.slice(0,80)}) — نجرب قراءة تقليدية...`);
+      // fall through to Tesseract below (for both rx and lab)
     }
 
-    // Fallback: Tesseract - للتحاليل فقط (الروشتة بخط يد لا تستخدمه)
-    if (!isLab) {
-      setOcrBusy(false);
-      return;
-    }
+    // Fallback: Tesseract — للتحاليل والروشتات المطبوعة/الواضحة (خط يد صعب لكن نحاول)
     try {
       setOcrProgress(0);
       setOcrStatus(isLab ? "⏳ قراءة جدول التحاليل..." : "⏳ OCR التقليدي...");
