@@ -282,8 +282,8 @@ export async function POST(req: NextRequest) {
       let lastErr = "";
       let lastContent = "";
 
-      // Priority 1: Gemini (prefers Gemini if key looks valid AIza...)
-      const geminiLooksValid = geminiKey && (geminiKey.startsWith("AIza") || geminiKey.length>30);
+      // Priority 1: Gemini (AQ.. is new Google AI Studio format, AIza.. is old — both valid)
+      const geminiLooksValid = geminiKey && geminiKey.length > 20;
       if (geminiKey && geminiLooksValid) {
         for (const model of GEMINI_MODELS) {
           try {
@@ -308,9 +308,7 @@ export async function POST(req: NextRequest) {
             continue;
           }
         }
-      } else if (geminiKey && !geminiLooksValid) {
-        lastErr = "GEMINI_API_KEY format invalid (should start with AIza...); skipping to Groq";
-      }
+      } // gemini invalid case handled by geminiLooksValid above
 
       // Priority 2: Groq Vision
       if (groqKey) {
