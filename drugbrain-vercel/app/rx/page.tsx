@@ -42,8 +42,8 @@ export default function RxPage(){
     <main className="max-w-6xl mx-auto px-3 sm:px-5 py-5">
       <div className="relative overflow-hidden rounded-2xl border border-violet-500/20 bg-gradient-to-br from-violet-600/15 via-fuchsia-500/10 to-cyan-500/10 p-5">
         <div className="absolute -right-10 -top-10 w-32 h-32 bg-violet-500/20 rounded-full blur-2xl" />
-        <h1 className="relative text-xl font-black">👁️ قارئ الروشتات — قراءة محسّنة</h1>
-        <p className="relative text-xs text-white/50 mt-1">حتى لو الخط وحش هنخمّن بالحروف اللي عرفنا نقراها — مع فلترة هبد + قائمة سوداء + قراءة مزدوجة</p>
+        <h1 className="relative text-xl font-black">👁️ DrugBrain 2.0 — قارئ روشتات عالمي يقرا زي العين</h1>
+        <p className="relative text-xs text-white/50 mt-1">يتجاهل الهيدر الملون • يقرا 1-8 أدوية بخط صغير/مايل • يطابق فوراً على 27,617 دواء مصري + يوريك سطر-بصورة مع ثقة A/B/C</p>
         <div className="relative flex gap-2 mt-3 flex-wrap">
           <span className="text-[11px] bg-violet-500/15 border border-violet-500/20 text-violet-300 px-2.5 py-1 rounded-full">🧠 تخمين بالحروف</span>
           <span className="text-[11px] bg-white/5 border border-white/10 px-2.5 py-1 rounded-full text-white/60">{patientBadge}</span>

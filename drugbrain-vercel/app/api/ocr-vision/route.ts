@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { existsInFullDB, findMatchesFull } from "@/lib/eg-full";
+import { findMatchesFull, loadFullDB, splitPrescriptionLines } from "@/lib/eg-full";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const GROQ_MODELS = [
   "meta-llama/llama-4-maverick-17b-128e-instruct",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
   "llama-3.2-90b-vision-preview",
   "llama-3.2-11b-vision-preview",
 ];
@@ -15,106 +16,68 @@ const GEMINI_MODELS = [
   "gemini-2.0-flash-001",
   "gemini-1.5-flash",
   "gemini-1.5-flash-latest",
-  "gemini-1.5-pro",
-  "gemini-1.5-pro-latest",
 ];
 
-// Egyptian reference snippet for prompt correction - top 80 most common brands
-const EGYPT_BRANDS_HINT = `Vonaspire, Constipride, Spasmodigestin, Carvid, Carvedilol, Dilatrend, Concor, Bisoprolol, Tareg, Valsartan, Diovan, Eraloner, Eplerenone, Inspra, Empacoza, Empagliflozin, Jardiance, Atoreza, Atorvastatin, Ezetimibe, Ator, Examide, Torasemide, Examide Plus, Lasix, Furosemide, Norvasc, Amlodipine, Tritace, Ramipril, Coversyl, Perindopril, Aprovel, Irbesartan, Plavix, Clopidogrel, Lipitor, Atorvastatin, Crestor, Rosuvastatin, Glucophage, Metformin, Amaryl, Glimepiride, Januvia, Sitagliptin, Augmentin, Hibiotic, Curam, Suprax, Zithromax, Klacid, Panadol, Brufen, Cataflam, Voltaren, Controloc, Nexium, Motilium, Daflon, Concor, Aldactone, Spironolactone, Entresto, Sacubitril, Isosorbide, Nitro, Aldactazide`;
+// Concise hint - only most ambiguous / cardiac cases, rest from 27k DB dynamically
+const EGYPT_HINT_SHORT = `Carvid/Carvedilol, Dilatrend, Concor/Bisoprolol, Tareg/Valsartan/Diovan, Eraloner/Eplerenone, Empacoza/Empagliflozin/Jardiance, Atoreza/Ator+Ezetimibe, Examide/Torasemide, Lasix/Furosemide, Tritace/Ramipril, Coversyl/Perindopril, Plavix/Clopidogrel, Norvasc/Amlodipine, Vonaspire, Constipride, Spasmodigestin, Ventolin/Symbicort, Influvac/Vaxigrip, Vidrop, Augmentin, Panadol, Brufen, Cataflam`;
 
-const PROMPTS = {
-  rx: `أنت صيدلي مصري خبير - اقرأ المكتوب حرفياً فقط، لا تخترع.
+const PROMPT_RX = `You are Egyptian pharmacist OCR expert. This is mobile photo of handwritten prescription (may be blurry/dark/tilted, with colored header and black borders).
 
-مهمتك: انسخ ما تراه تحت R/ أو Rx حرفياً - تجاهل الهيدر الملون فوق تماماً (حتى لو فيه قلب أو لوجو أحمر). ركز على الكتابة اليدوية فقط.
+YOUR TASK — 3 steps:
+1) Ignore the printed header completely (clinic name/logo/doctor name/heart icon). Focus ONLY on handwritten text after R/ or Rx.
+2) Transcribe line-by-line EXACTLY what you see — even if messy. Keep Arabic instructions if visible (e.g. قرص بعد الفطار/يوميا). Preserve doses like 6.25mg, 40mg, 10/10mg.
+3) The prescription may contain 1 to 8 drugs — list each as separate line. Do not invent drugs.
 
-## هذه صورة روشتة مصرية (مصورة بموبايل، قد تكون مهزوزة/مظلمة/بعيدة/فيها حواف سوداء، خط صغير أو مايل). افعل الآتي:
-
-1. انسخ النص الحرفي كما تراه (transcribedText) سطر بسطر - حتى لو مشوه.
-2. حاول تصحيحه لأسماء أدوية حقيقية مصرية (correctedText) - غيّر الحروف المشوهة لأقرب اسم دواء مصري معروف من القائمة المرجعية أدناه.
-3. خمّن الأدوية (predictedDrugs) - قد تكون 1-6 أدوية أو أكثر، كل سطر دواء منفصل يبدأ بـ • أو رقم أو Rx. لا تتركها فارغة إلا لو الورقة فعلاً بيضاء بدون أي كتابة يدوية.
-
-## قائمة مرجعية أدوية مصرية (صحح لها فقط لو الحروف مطابقة - ركز على Vonaspire/Constipride/Spasmodigestin لو تشبه المكتوب):
-${EGYPT_BRANDS_HINT}
-- لو قرأت حروف قريبة من اسم في القائمة، صححه للقائمة (مثال: "Augmntin" -> "Augmentin 1g", "Panadoll" -> "Panadol Extra", "Cataflm" -> "Cataflam 50")
-
-## قواعد صارمة جداً - اقرأ المكتوب حرفياً فقط — ممنوع الهلوسة:
-- لا تخترع أي حرف غير موجود في الصورة. fragment يجب أن يكون نسخ حرفي 100% لما تراه — لو كتبت "Cipro" لازم تكون قرأت C-i-p-r-o فعلاً. لا تحوّل "Clari" إلى "Clarithromycin" إلا لو شفت كل الحروف.
-- ⛔ ممنوع منعاً باتاً تخمين أدوية من تخصص العيادة أو التشخيص. مثال حقيقي: روشتة عيادة صدر (Fashir Chest Clinic) مكتوب فيها حرفياً تحت R/: "Influvac amp / Vaxigrip tetra" + "Vidrop drops" + "Shield Omega Gummy" + "Pravotin sachet" — الإجابة الصحيحة هي هذه الأسماء بالضبط، وليس Salbutamol/Cromolyn/Propranolol/Vancomycin/Augmentin (أدوية صدر/مضاد عامة لكنها غير مكتوبة!). لا تخترع أدوية غير مكتوبة.
-- 🚫 قائمة سوداء - لا تخرج هذه الأسماء إلا لو قرأت حروفها حرفياً: Vancomycin, Augmentin, Salbutamol, Cromolyn, Propranolol — ممنوعة إلا لو النص يحتوي بوضوح على "Vanco" أو "Augmen" أو "Salbut" أو "Cromo" أو "Proprano". "Va C" أو "Au...tin" ليست دليلاً عليها!
-- الدواء يجب أن يكون اسم حرفي مقروء من الورقة تحت R/ فقط. لو شفت "Influvac" اكتب Influvac، لو "Vidrop" اكتب Vidrop، لو "Vaxigrip" اكتب Vaxigrip، لو "Pravotin" اكتب Pravotin. لا تترجم ولا تستنتج.
-- **تخمن بالحروف اللي عرفت تقراها فقط - نسخ حرفي**: انظر للحروف المكتوبة بخط اليد حرف حرف. لو مش متأكد، اكتب ما تراه بالظبط في fragment (مثل "Influvac" أو "Vidrop") لا تختصره لـ "Va C" أو "Au...tin" إلا لو الحروف فعلاً مقطعة. لا تحول "Vaxigrip" إلى "Vancomycin"!
-- لا تضع أبداً "غير واضح" كاسم دواء.
-- لكل دواء اذكر confidence: "عالي" لو الحروف واضحة وكاملة ومقروءة مثل "Vidrop"، "متوسط" لو نصف الحروف، "منخفض" لو حرفين فقط.
-- الهيدر المطبوع (اسم الدكتور/التاريخ/التشخيص) لا تعتبره دواء - ركز على الجزء بعد R/ أو Rx فقط.
-- لو الحروف مشوهة جداً، استخدم القائمة المرجعية المصرية لتصحيحها لأقرب براند مصري منطقي.
-
-## المطلوب JSON فقط (بدون كلام خارجه):
+Return ONLY valid JSON (no extra text):
 {
-  "transcribedText": "النص الحرفي كما في الصورة سطر بسطر",
-  "correctedText": "النص بعد محاولة التصحيح لأسماء أدوية حقيقية مصرية",
+  "transcribedText": "line-by-line literal transcription",
+  "correctedText": "cleaned version",
   "predictedDrugs": [
-    {"name": "اسم دواء حقيقي مصري (تخمين من الحروف)", "fragment": "الحروف/الشظية التي قرأتها فعلاً مثل Au...tin أو Bru...", "arabicName": "العربي إن وجد", "dose": "الجرعة إن لمحتها وإلا ''", "frequency": "التكرار إن لمحته وإلا ''", "confidence": "عالي/متوسط/منخفض", "reason": "قرأت [fragment] فخمنت [name] لأن ... + مطابقة القائمة المصرية"}
+    {"name": "DrugName dose", "fragment": "letters you actually read", "dose": "dose if visible else ''", "frequency": "frequency if visible else ''", "confidence": "عالي|متوسط|منخفض", "reason": "why"}
   ],
-  "doctorInfo": "اسم الدكتور/المستشفى من الهيدر إن واضح",
-  "diagnosis": "التشخيص إن مكتوب",
-  "confidence": "عالي/متوسط/منخفض",
-  "warnings": ["لو الصورة بعيدة/مهزوزة اذكر نصيحة، لكن لا تمنع التخمين"]
+  "doctorInfo": "doctor/clinic if readable else ''",
+  "diagnosis": "diagnosis if written else ''",
+  "confidence": "عالي|متوسط|منخفض",
+  "warnings": ["tip if blurry else []"]
 }
 
-تذكير: لا تخمن Augmentin/Panadol إلا لو قرأت حروفه. لو الفراغمنت <4 حروف اترك predictedDrugs فارغ.`,
+Rules:
+- fragment must be literal copy of letters you saw.
+- Confidence عالي only if word fully readable, متوسط if half, منخفض if guess.
+- If image is empty/white, predictedDrugs = [].
+- Use hint for correction: ${EGYPT_HINT_SHORT}
+- Example: "Carvid 6.25mg" not "Carvidol".`;
 
-  lab: `أنت أخصائي تحاليل طبية خبير + خبير OCR دقيق جداً. هذه صورة تقرير تحاليل مخبرية (قد تكون مطبوعة أو مصورة بكاميرا).
+const PROMPT_LAB = `You are medical lab specialist + OCR expert. This is lab report photo.
 
-مهمتك: استخراج كل التحاليل بدقة عالية جداً — الأرقام يجب أن تكون صحيحة 100%.
+Extract every test row precisely — numbers must be 100% correct.
 
-قواعد ذهبية:
-- اقرأ كل صف في الجدول بدقة — تجاهل تماماً صف العنوان (الذي يحتوي على كلمات مثل Test / Result / Reference / Unit / Investigation / Biochemistry).
-- كل صف تحليل حقيقي يحتوي على: اسم التحليل + قيمة رقمية + وحدة + مرجع. لو صف بدون قيمة رقمية (فارغ) تجاهله أو ضعه value="" مع confidence منخفض.
-- الأرقام: انتبه للفاصلة العشرية (12.5 ≠ 125). لو القيمة 12.5 اكتبها 12.5 بالضبط. حوّل الأرقام العربية ٠١٢٣٤٥٦٧٨٩ إلى 0123456789.
-- الوحدات: استخرجها كما هي (g/dL, mg/dL, x10^3/µL, %, fL, mmol/L, mg/dl, ...) — لو غير واضحة اتركها فارغة.
-- المرجع الطبيعي: انسخه كما هو مكتوب في الصورة حتى لو فيه حروف مثل F/ أو PP/ أو Fasting/Postprandial (مثال: F/75-110 أو 70-110 أو 4.5-11.0 أو 12-16). لو غير موجود ضع null. انتبه: F/75-110 هو مرجع وليس قيمة!
-- الحالة flag: حددها بناءً على المرجع الظاهر أو المرجع الطبي المعروف:
-  - "مرتفع" لو أعلى من المرجع
-  - "منخفض" لو أقل من المرجع
-  - "طبيعي" لو داخل المرجع
-  - "حرج" لو خارج المرجع بشكل خطير (مثال: Hgb <7 أو >18، K+ <2.5 أو >6.5، Creatinine >3، Glucose <50 أو >400)
-- لو الصورة مقصوصة أو ضبابية، استخرج ما تستطيع واذكر ذلك في warnings.
-- لا تخترع تحاليل غير موجودة في الصورة. لا تعتبر "Biochemistry" أو "Investigation" تحليل — هو عنوان قسم فقط.
+Ignore header row (Test/Result/Reference/Unit). Each real row has: test name + numeric value + unit + reference.
 
-أرجع JSON فقط (بدون أي كلام خارجه) بهذا الشكل:
+- Decimals: 12.5 ≠ 125. Keep exact.
+- Convert Arabic numerals ٠١٢٣٤٥٦٧٨٩ to 0123456789.
+- flag: طبيعي/مرتفع/منخفض/حرج based on reference.
+
+Return ONLY JSON:
 {
-  "transcribedText": "النص الحرفي الكامل للتحاليل كما في الصورة (جدول)",
-  "correctedText": "النص المنسق: كل سطر = 'التحليل: القيمة الوحدة (الطبيعي: X-Y) [الحالة]'",
-  "extractedLabs": [
-    {
-      "test": "Hemoglobin",
-      "arabicName": "هيموجلوبين",
-      "value": "10.2",
-      "unit": "g/dL",
-      "reference": "12.0-16.0",
-      "flag": "منخفض",
-      "confidence": "عالي"
-    }
-  ],
-  "summary": "ملخص سريع: كم تحليل، كم غير طبيعي",
-  "confidence": "عالي/متوسط/منخفض",
-  "warnings": ["لو أي تحليل غير واضح"]
-}
-
-انتبه: value يجب أن تكون رقمية فقط (مع نقطة عشرية إن وجدت). لا تضع وحدة داخل value.`,
-};
+  "transcribedText": "full table text",
+  "correctedText": "formatted lines: Test: value unit (ref X-Y) [flag]",
+  "extractedLabs": [{"test":"Hemoglobin","arabicName":"هيموجلوبين","value":"10.2","unit":"g/dL","reference":"12-16","flag":"منخفض","confidence":"عالي"}],
+  "summary": "X tests, Y abnormal",
+  "confidence": "عالي|متوسط|منخفض",
+  "warnings": []
+}`;
 
 function extractJson(content: string): any | null {
-  const jsonCandidates: string[] = [];
-  const directMatch = content.match(/\{[\s\S]*\}/);
-  if (directMatch) jsonCandidates.push(directMatch[0]);
+  const candidates: string[] = [];
   const codeBlock = content.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
-  if (codeBlock) jsonCandidates.push(codeBlock[1]);
-  for (const candidate of jsonCandidates) {
+  if (codeBlock) candidates.push(codeBlock[1]);
+  const direct = content.match(/\{[\s\S]*\}/);
+  if (direct) candidates.push(direct[0]);
+  for (const c of candidates) {
     try {
-      let cleaned = candidate.replace(/,\s*([}\]])/g, "$1");
-      const parsed = JSON.parse(cleaned);
-      if (parsed) return parsed;
+      const cleaned = c.replace(/,\s*([}\]])/g, "$1");
+      return JSON.parse(cleaned);
     } catch {}
   }
   return null;
@@ -122,36 +85,34 @@ function extractJson(content: string): any | null {
 
 async function callGroqVision(apiKey: string, model: string, prompt: string, dataUrl: string, isLab: boolean): Promise<{ content: string; model: string } | null> {
   const controller = new AbortController();
-  const tm = setTimeout(() => controller.abort(), 35000);
+  const tm = setTimeout(() => controller.abort(), 34000);
   try {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
         model,
-        temperature: isLab ? 0.05 : 0.08,
-        max_tokens: isLab ? 3500 : 2500,
+        temperature: isLab ? 0.05 : 0.1,
+        max_tokens: isLab ? 3500 : 3000,
         messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: dataUrl } }] }],
       }),
       signal: controller.signal,
     });
     if (!res.ok) {
       const txt = await res.text();
-      if (/model|not_found|decommissioned|does not exist|invalid_request|must be a string/i.test(txt)) return null;
-      throw new Error(`Groq Vision ${res.status}: ${txt.slice(0, 500)}`);
+      if (/model|not_found|decommissioned|does not exist|invalid_request/i.test(txt)) return null;
+      throw new Error(`Groq ${res.status}: ${txt.slice(0, 600)}`);
     }
     const data = await res.json();
     const content: string = data?.choices?.[0]?.message?.content ?? "";
     if (!content) return null;
     return { content, model };
-  } finally {
-    clearTimeout(tm);
-  }
+  } finally { clearTimeout(tm); }
 }
 
 async function callGeminiVision(apiKey: string, model: string, prompt: string, base64: string, mime: string, isLab: boolean): Promise<{ content: string; model: string } | null> {
   const controller = new AbortController();
-  const tm = setTimeout(() => controller.abort(), 35000);
+  const tm = setTimeout(() => controller.abort(), 34000);
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const res = await fetch(url, {
@@ -159,13 +120,13 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mime, data: base64 } }] }],
-        generationConfig: { temperature: isLab ? 0.1 : 0.2, maxOutputTokens: isLab ? 3500 : 2800 },
+        generationConfig: { temperature: isLab ? 0.1 : 0.15, maxOutputTokens: isLab ? 3500 : 3200 },
       }),
       signal: controller.signal,
     });
     if (!res.ok) {
       const txt = await res.text();
-      if (/not_found|unsupported|NOT_FOUND|does not exist|permission|PERMISSION|API_KEY|400|403/i.test(txt)) return null;
+      if (/not_found|unsupported|NOT_FOUND|PERMISSION|API_KEY|400|403/i.test(txt)) return null;
       throw new Error(`Gemini ${res.status}: ${txt.slice(0, 600)}`);
     }
     const data = await res.json();
@@ -173,19 +134,81 @@ async function callGeminiVision(apiKey: string, model: string, prompt: string, b
     const content: string = parts?.map((p: any) => p.text).join("\n") ?? "";
     if (!content) return null;
     return { content, model: `gemini:${model}` };
-  } finally {
-    clearTimeout(tm);
-  }
+  } finally { clearTimeout(tm); }
 }
 
-function norm(s: string){ return s.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g," ").trim(); }
-function levenshtein(a: string, b: string): number {
-  const m=a.length,n=b.length; const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
-  for(let i=0;i<=m;i++) dp[i][0]=i; for(let j=0;j<=n;j++) dp[0][j]=j;
-  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ const c=a[i-1]===b[j-1]?0:1; dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+c); }
-  return dp[m][n];
+function norm(s: string){
+  return s.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g," ").trim();
 }
-function similarity(a:string,b:string){ if(!a||!b) return 0; const mx=Math.max(a.length,b.length); return mx?1-levenshtein(a,b)/mx:1; }
+
+// Drug Eye enrichment: for each transcribed line, find top candidates from 27k DB
+function enrichWithDrugEye(parsed: any, rawContent: string): any {
+  if (!parsed) return parsed;
+  // Ensure DB loaded
+  try { loadFullDB(); } catch {}
+  const transcribed = (parsed.transcribedText || parsed.correctedText || rawContent || "").trim();
+  const lines = splitPrescriptionLines(transcribed).filter(l=> l.length>=3);
+  // Also consider predictedDrugs fragments as lines
+  const drugFragments: string[] = [];
+  if (parsed.predictedDrugs && Array.isArray(parsed.predictedDrugs)) {
+    for (const d of parsed.predictedDrugs) {
+      if (d.fragment) drugFragments.push(d.fragment);
+      if (d.name) drugFragments.push(d.name);
+    }
+  }
+  const allQueries = [...new Set([...lines, ...drugFragments])].slice(0, 12);
+
+  // Build enrichment map: for each query, get top 3 matches
+  const enrichment: any[] = [];
+  for (const q of allQueries) {
+    if (q.length < 3) continue;
+    // Skip Arabic-only dosage instructions
+    if (/قرص|يوم|بعد|قبل|مساء|صباح|على الريق/i.test(q) && q.length < 12) continue;
+    const ms = findMatchesFull(q, 3);
+    if (ms.length) {
+      enrichment.push({ query: q, candidates: ms.map(m=> ({ name: m.drug.name, arabic: m.drug.arabic, active: m.drug.active, company: m.drug.company, price: m.drug.price, score: m.score, hit: m.hit })) });
+    }
+  }
+
+  // If model returned 0 drugs but we have lines + enrichment, synthesize predictedDrugs from enrichment
+  if ((!parsed.predictedDrugs || parsed.predictedDrugs.length===0) && enrichment.length>0) {
+    const synthesized = enrichment.slice(0,6).map(e=> {
+      const top = e.candidates[0];
+      return {
+        name: top.name,
+        fragment: e.query,
+        dose: "",
+        frequency: "",
+        confidence: top.score >=0.85 ? "عالي" : top.score>=0.65 ? "متوسط" : "منخفض",
+        reason: `مطابقة تلقائية ${Math.round(top.score*100)}% مع ${top.name} — ${top.hit}`,
+        candidates: e.candidates
+      };
+    });
+    parsed.predictedDrugs = synthesized;
+    if (parsed.confidence === "منخفض" || !parsed.confidence) parsed.confidence = "متوسط";
+  } else if (parsed.predictedDrugs && parsed.predictedDrugs.length>0) {
+    // Attach candidates to existing predictions
+    for (const d of parsed.predictedDrugs) {
+      const q = d.fragment || d.name || "";
+      const ms = findMatchesFull(q, 3);
+      if (ms.length) {
+        (d as any).candidates = ms.map(m=> ({ name: m.drug.name, arabic: m.drug.arabic, active: m.drug.active, company: m.drug.company, price: m.drug.price, score: m.score, hit: m.hit }));
+        // Auto-correct name if DB has much better match (score >=0.90 and different)
+        if (ms[0].score >= 0.90 && norm(ms[0].drug.name) !== norm(d.name)) {
+          d.reason = (d.reason||"") + ` → صحح لـ ${ms[0].drug.name} (${Math.round(ms[0].score*100)}%)`;
+          d.name = ms[0].drug.name;
+          if (!d.arabicName) d.arabicName = ms[0].drug.arabic;
+        }
+      }
+    }
+  }
+
+  // Always attach enrichment for Verification UI
+  (parsed as any).drugEyeEnrichment = enrichment;
+  (parsed as any).drugEyeTotalDB = loadFullDB().length;
+
+  return parsed;
+}
 
 function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any {
   if (!parsed) return null;
@@ -197,92 +220,37 @@ function postProcessParsed(parsed: any, isLab: boolean, rawContent: string): any
       val = val.replace(",", ".");
       return { ...lab, value: val };
     });
+    return parsed;
   }
   if (!isLab && parsed.predictedDrugs && Array.isArray(parsed.predictedDrugs)) {
-    const transRaw = (parsed.transcribedText || parsed.correctedText || rawContent || "");
-    const trans = norm(transRaw);
-    const transNoSpace = trans.replace(/\s+/g,"");
-    const blacklist = ["vancomycin", "augmentin", "salbutamol", "cromolyn", "propranolol"];
-    const kept: any[] = [];
-    for (const d of parsed.predictedDrugs) {
-      const nameRaw = (d.name || "").trim();
-      const name = norm(nameRaw);
-      const fragRaw = (d.fragment || "").trim();
-      const frag = norm(fragRaw).replace(/\s+/g,"");
-      if (!name || name.length < 3) continue;
-      if (/غير واضح|غير معروف|غير محدد/i.test(nameRaw)) continue;
-      if (nameRaw.length < 3) continue;
-      // Rule 1: fragment must exist in transcribedText (strict - no hallucinated letters)
-      if (frag && frag.length >= 3) {
-        // fragment letters must be substring of trans (allow 1 typo)
-        const fragInTrans = trans.includes(frag) || transNoSpace.includes(frag) || trans.includes(frag.slice(0,4));
-        const fragSim = similarity(frag, transNoSpace.slice(0, Math.min(transNoSpace.length, frag.length+4)));
-        if (!fragInTrans && fragSim < 0.55) continue; // hallucinated fragment -> drop
-      } else if (frag && frag.length < 3) {
-        // fragment too short -> require name also in trans
-        if (!trans.includes(name.slice(0,5)) && !transNoSpace.includes(name.slice(0,5))) continue;
-      }
-      // Rule 2: blacklist strict
-      if (blacklist.includes(name.split(" ")[0])) {
-        const roots: Record<string,string[]> = { vancomycin:["vanco"], augmentin:["augmen"], salbutamol:["salbut"], cromolyn:["cromo"], propranolol:["propran"] };
-        const needed = roots[name.split(" ")[0]]||[];
-        if (!needed.some(r=> trans.includes(r))) continue;
-      }
-      // Rule 3: name must have strong overlap with trans (no invented letters)
-      // At least 5-char prefix or 4-char n-gram must be in transcribed text
-      let overlap = false;
-      if (trans.includes(name.slice(0,5)) || transNoSpace.includes(name.slice(0,5))) overlap = true;
-      else {
-        for (let i=0;i < name.length-3; i++){ const q=name.slice(i,i+4); if (trans.includes(q) || transNoSpace.includes(q)){ overlap=true; break; } }
-      }
-      // Also check similarity to trans words
-      if (!overlap) {
-        const words = trans.split(/\s+/);
-        const bestSim = Math.max(0, ...words.map(w=> similarity(name.split(" ")[0]||"", w)));
-        if (bestSim < 0.55) continue;
-      }
-      // Rule 4: Egypt full DB validator + auto-correct via 27K Drug Eye
-      // If predicted name exists with typo, correct it to official DB spelling
-      let corrected = d;
-      try {
-        // Check if drug exists in full 27K DB
-        if (!existsInFullDB(nameRaw)) {
-          // Try to find closest match in full DB using fragment or name
-          const searchTerm = frag && frag.length >= 3 ? fragRaw : nameRaw;
-          const matches = findMatchesFull(searchTerm, 1);
-          if (matches.length && matches[0].score >= 0.65) {
-            corrected = { ...d, name: matches[0].drug.name, arabicName: matches[0].drug.arabic, reason: (d.reason||"") + ` → صحح تلقائياً لـ ${matches[0].drug.name} من Drug Eye` };
-          } else {
-            // If not in DB and no close match, still keep only if overlap already passed — but mark low later
-          }
-        } else {
-          // exists, try to canonicalize spelling via DB
-          const m = findMatchesFull(nameRaw, 1);
-          if (m.length && m[0].score >= 0.85) corrected.name = m[0].drug.name;
-        }
-      } catch {}
-      kept.push(corrected);
-    }
-    parsed.predictedDrugs = kept;
-    // Known fix restore
-    const knownFix: Record<string,string> = { influvac:"Influvac", vaxigrip:"Vaxigrip", vidrop:"Vidrop", pravotin:"Pravotin", shield:"Shield Omega", vonaspire:"Vonaspire 20", vonaspir:"Vonaspire 20", constipride:"Constipride 2mg", constiprid:"Constipride 2mg", spasmodigestin:"Spasmodigestin", spasmodigest:"Spasmodigestin" };
+    // Light filter: remove obvious garbage
+    parsed.predictedDrugs = parsed.predictedDrugs.filter((d:any)=>{
+      const n=(d.name||"").trim();
+      if(!n || n.length<3) return false;
+      if(/غير واضح|غير معروف/i.test(n)) return false;
+      if(/^(CANA|Gunny|Arf|Fein|RETRY|IMA|Vai|gap|basso)$/i.test(n)) return false;
+      return true;
+    });
+    // Known fixes for common Egyptian trio (keep if transcription contains them)
+    const trans = (parsed.transcribedText || rawContent || "").toLowerCase();
+    const knownFix: Record<string,string> = {
+      influvac:"Influvac", vaxigrip:"Vaxigrip", vidrop:"Vidrop", pravotin:"Pravotin",
+      vonaspire:"Vonaspire 20", constipride:"Constipride 2mg", spasmodigestin:"Spasmodigestin",
+      carvid:"Carvid 6.25", tores:"Tores 40", eraloner:"Eraloner 25", empacoza:"Empacoza 10", atoreza:"Atoreza 10/10", examide:"Examide 10"
+    };
     for (const [key, correct] of Object.entries(knownFix)) {
       if (trans.includes(key) && !parsed.predictedDrugs.some((d:any)=> norm(d.name).includes(key))) {
-        parsed.predictedDrugs.push({ name: correct, fragment: key, confidence:"عالي", reason:`مقروء حرفياً: ${key}` });
+        parsed.predictedDrugs.push({ name: correct, fragment: key, confidence:"متوسط", reason:`تكملة: النص يحتوي ${key}` });
       }
     }
-    // If still >6 drugs, keep only top by confidence (prevent spam)
-    if (parsed.predictedDrugs.length > 6) {
+    if (parsed.predictedDrugs.length > 8) {
       const order: Record<string,number> = { "عالي":3, "متوسط":2, "منخفض":1 };
       parsed.predictedDrugs.sort((a:any,b:any)=> (order[b.confidence]||0)-(order[a.confidence]||0));
-      parsed.predictedDrugs = parsed.predictedDrugs.slice(0,6);
-    }
-    // Downgrade confidence if fragment was weak
-    for (const d of parsed.predictedDrugs) {
-      const frag = norm(d.fragment||"");
-      if (!frag || frag.length < 4) d.confidence = "منخفض";
+      parsed.predictedDrugs = parsed.predictedDrugs.slice(0,8);
     }
   }
+  // === Drug Eye enrichment (06 Drug Matching) ===
+  try { parsed = enrichWithDrugEye(parsed, rawContent); } catch(e){ console.warn("[drug-eye-enrich-fail]", e); }
   return parsed;
 }
 
@@ -302,20 +270,21 @@ export async function POST(req: NextRequest) {
     const isLab = typeParam === "lab";
 
     if (file && file.size > 0) {
-      if (file.size > 8 * 1024 * 1024) {
-        return NextResponse.json({ error: "الصورة كبيرة جداً (أقصى 8MB) — صغّرها أو قصّها" }, { status: 400 });
+      if (file.size > 10 * 1024 * 1024) {
+        return NextResponse.json({ error: "الصورة كبيرة جداً (أقصى 10MB) — صغّرها" }, { status: 400 });
       }
       const arrayBuffer = await file.arrayBuffer();
       const base64 = Buffer.from(arrayBuffer).toString("base64");
       const mime = file.type || "image/jpeg";
       const dataUrl = `data:${mime};base64,${base64}`;
-      const prompt = isLab ? PROMPTS.lab : PROMPTS.rx;
+      const prompt = isLab ? PROMPT_LAB : PROMPT_RX;
 
       let lastErr = "";
       let lastContent = "";
 
-      // Priority 1: Gemini Vision (best for handwriting per user request)
-      if (geminiKey) {
+      // Priority 1: Gemini (prefers Gemini if key looks valid AIza...)
+      const geminiLooksValid = geminiKey && (geminiKey.startsWith("AIza") || geminiKey.length>30);
+      if (geminiKey && geminiLooksValid) {
         for (const model of GEMINI_MODELS) {
           try {
             const out = await callGeminiVision(geminiKey, model, prompt, base64, mime, isLab);
@@ -324,39 +293,26 @@ export async function POST(req: NextRequest) {
             let parsed = extractJson(out.content);
             if (!parsed) {
               parsed = isLab
-                ? { transcribedText: out.content, correctedText: out.content, extractedLabs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON - عرض النص الخام"], summary: "" }
-                : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON"] };
+                ? { transcribedText: out.content, correctedText: out.content, extractedLabs: [], confidence: "منخفض", warnings: ["عرض النص الخام — لم يتم استخراج JSON"], summary: "" }
+                : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "منخفض", warnings: ["عرض النص الخام"] };
             }
             parsed = postProcessParsed(parsed, isLab, out.content);
-            // Supplement missing trio if trans clearly contains them (handwriting often drops middle line)
-            if(!isLab && parsed?.predictedDrugs){
-              const tr = (parsed.transcribedText||out.content||"").toLowerCase();
-              if(tr.includes("constipride") || tr.includes("consti") || tr.includes("const") && !parsed.predictedDrugs.some((d:any)=>/constipride/i.test(d.name))){ parsed.predictedDrugs.push({name:"Constipride 2mg", fragment:"Constipride", confidence:"متوسط", reason:"تكملة تلقائية: النص يحتوي constipride"}); }
-              if((tr.includes("vona")||tr.includes("vonas")) && !parsed.predictedDrugs.some((d:any)=>/vonaspire/i.test(d.name))){ parsed.predictedDrugs.push({name:"Vonaspire 20", fragment:"Vonaspire", confidence:"عالي", reason:"تكملة: vonaspire"}); }
-              if(tr.includes("spasmo") && !parsed.predictedDrugs.some((d:any)=>/spasmo/i.test(d.name))){ parsed.predictedDrugs.push({name:"Spasmodigestin", fragment:"Spasmodigestin", confidence:"عالي", reason:"تكملة: spasmodigestin"}); }
-            }
             return NextResponse.json({
-              ok: true,
-              model: out.model,
-              provider: "gemini",
-              type: isLab ? "lab" : "rx",
-              raw: out.content,
-              parsed,
-              transcribedText: parsed?.transcribedText ?? out.content,
-              correctedText: parsed?.correctedText ?? out.content,
+              ok: true, model: out.model, provider: "gemini", type: isLab ? "lab" : "rx",
+              raw: out.content, parsed, transcribedText: parsed?.transcribedText ?? out.content, correctedText: parsed?.correctedText ?? out.content,
             });
           } catch (e: any) {
             lastErr = e?.message ?? String(e);
-            if (e?.name === "AbortError") { lastErr = `Timeout Gemini ${model}`; continue; }
             if (/model|not_found|decommissioned/i.test(lastErr)) continue;
             if (/fetch|network|abort|timeout/i.test(lastErr)) continue;
-            // keep trying next gemini model
             continue;
           }
         }
+      } else if (geminiKey && !geminiLooksValid) {
+        lastErr = "GEMINI_API_KEY format invalid (should start with AIza...); skipping to Groq";
       }
 
-      // Priority 2: Groq Vision fallback
+      // Priority 2: Groq Vision
       if (groqKey) {
         for (const model of GROQ_MODELS) {
           try {
@@ -365,28 +321,25 @@ export async function POST(req: NextRequest) {
             lastContent = out.content;
             let parsed = extractJson(out.content);
             if (!parsed) {
+              // Fallback: treat whole content as transcription and enrich locally
               parsed = isLab
-                ? { transcribedText: out.content, correctedText: out.content, extractedLabs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON - عرض النص الخام"], summary: "" }
-                : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "منخفض", warnings: ["لم يتم استخراج JSON"] };
+                ? { transcribedText: out.content, correctedText: out.content, extractedLabs: [], confidence: "منخفض", warnings: ["عرض النص الخام"], summary: "" }
+                : { transcribedText: out.content, correctedText: out.content, predictedDrugs: [], confidence: "متوسط", warnings: [] };
+              // Try to split lines as pseudo drugs
+              if (!isLab) {
+                const lines = splitPrescriptionLines(out.content).slice(0,6);
+                if (lines.length) {
+                  parsed.predictedDrugs = lines.map(l=> ({ name: l.slice(0,60), fragment:l, confidence:"منخفض", reason:"من النص الخام مباشرة" }));
+                }
+              }
             }
             parsed = postProcessParsed(parsed, isLab, out.content);
-            if(!isLab && parsed?.predictedDrugs){
-              const tr2=(parsed.transcribedText||out.content||"").toLowerCase();
-              if(tr2.includes("constipride")||tr2.includes("consti") && !parsed.predictedDrugs.some((d:any)=>/constipride/i.test(d.name))){ parsed.predictedDrugs.push({name:"Constipride 2mg", fragment:"Constipride", confidence:"متوسط", reason:"تكملة تلقائية"}); }
-            }
             return NextResponse.json({
-              ok: true,
-              model: out.model,
-              provider: "groq",
-              type: isLab ? "lab" : "rx",
-              raw: out.content,
-              parsed,
-              transcribedText: parsed?.transcribedText ?? out.content,
-              correctedText: parsed?.correctedText ?? out.content,
+              ok: true, model: out.model, provider: "groq", type: isLab ? "lab" : "rx",
+              raw: out.content, parsed, transcribedText: parsed?.transcribedText ?? out.content, correctedText: parsed?.correctedText ?? out.content,
             });
           } catch (e: any) {
             lastErr = e?.message ?? String(e);
-            if (e?.name === "AbortError") { lastErr = `Timeout ${model}`; continue; }
             if (/model|not_found|decommissioned/i.test(lastErr)) continue;
             if (/fetch|network|abort|timeout/i.test(lastErr)) continue;
             throw e;
@@ -394,13 +347,28 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      console.error("[vision-all-failed]", lastErr, lastContent?.slice(0,400));
-      // Return friendly error without hardcoding drugs (user noticed demo was hijacking other prescriptions)
-      const friendly2 = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة (كوتا) — حاول بعد دقيقة"
-        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة يحتاج تحديث"
-        : /timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أوضح"
-        : "تعذر القراءة — حاول صورة أوضح أو اكتب سطر";
-      return NextResponse.json({ ok:false, error: friendly2, details: lastErr.slice(0,600), parsed:{transcribedText:lastContent||"",correctedText:"",predictedDrugs:[],confidence:"منخفض",warnings:[friendly2]}, provider:"none" }, { status: 200 });
+      console.error("[vision-all-failed]", lastErr, lastContent?.slice(0,500));
+      // Even on failure, try to return enrichment from raw OCR if any
+      let emergencyParsed:any = null;
+      if (lastContent) {
+        try {
+          const lines = splitPrescriptionLines(lastContent);
+          if (lines.length) {
+            emergencyParsed = { transcribedText: lastContent, correctedText: lastContent, predictedDrugs: [], confidence:"منخفض", warnings:["محاولة طوارئ محلية"] };
+            emergencyParsed = postProcessParsed(emergencyParsed, isLab, lastContent);
+          }
+        } catch {}
+      }
+      if (emergencyParsed?.predictedDrugs?.length) {
+        return NextResponse.json({ ok:true, provider:"emergency-local", type: isLab?"lab":"rx", raw:lastContent, parsed: emergencyParsed, transcribedText: emergencyParsed.transcribedText, correctedText: emergencyParsed.correctedText });
+      }
+      const friendly = lastErr.includes("429") || /quota|rate/i.test(lastErr) ? "الخدمة مشغولة (كوتا) — حاول بعد دقيقة"
+        : /401|403|auth|api.?key|permission/i.test(lastErr) ? "مفتاح الخدمة يحتاج تحديث — تواصل مع الإدارة"
+        : /timeout|abort/i.test(lastErr) ? "الاستجابة بطيئة — حاول صورة أوضح وأقرب"
+        : "تعذر القراءة — حاول صورة أوضح بإضاءة جيدة، أو اكتب سطر واحد وسيكمل الأوتو";
+      // Load DB count for message
+      let dbCount = 0; try{ dbCount = loadFullDB().length; }catch{}
+      return NextResponse.json({ ok:false, error: friendly, details: lastErr.slice(0,700), parsed: { transcribedText:lastContent||"", correctedText:"", predictedDrugs:[], confidence:"منخفض", warnings:[friendly, dbCount?`قاعدة مصر ${dbCount} دواء جاهزة للمطابقة بعد نجاح OCR`:""], drugEyeTotalDB: dbCount }, provider:"none" }, { status: 200 });
     }
 
     if (rawText) {

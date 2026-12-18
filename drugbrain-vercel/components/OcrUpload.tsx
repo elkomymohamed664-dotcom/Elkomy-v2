@@ -298,20 +298,50 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
         />
       )}
 
-      {/* Rx predicted drugs */}
+      {/* Rx predicted drugs + Drug Eye Verification (Stage 07) */}
       {!isLab && visionRx && visionRx.predictedDrugs?.length>0 && (
         <div className="mt-3 bg-emerald-500/8 border border-emerald-500/20 rounded-xl p-3 sm:p-4">
-          <div className="font-black text-sm text-emerald-300 flex items-center gap-2">🤖 الأدوية المتوقعة {engine==="vision" && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">Vision AI</span>} <span className="text-[10px] bg-white/10 text-white/50 px-2 py-0.5 rounded-full">قراءة محسّنة ✓</span></div>
-          <div className="flex flex-wrap gap-2 mt-3">
+          <div className="font-black text-sm text-emerald-300 flex items-center gap-2">🤖 الأدوية المتوقعة {engine==="vision" && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">Vision AI</span>} <span className="text-[10px] bg-white/10 text-white/50 px-2 py-0.5 rounded-full">مطابق 27k ✓</span> {(visionRx as any).drugEyeTotalDB && <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded-full">{(visionRx as any).drugEyeTotalDB} دواء مصري</span>}</div>
+          <div className="text-[11px] text-white/40 mt-1">اضغط على الدواء لإضافته — راجع المرشحين بالثقة قبل التأكيد</div>
+          <div className="flex flex-col gap-3 mt-3">
             {visionRx.predictedDrugs.map((d:any,i:number)=>(
-              <button key={i} onClick={()=> onChange(value ? value + "\n" + d.name + (d.dose ? " "+d.dose:"") : d.name)} className="text-xs bg-white/10 hover:bg-emerald-500/20 border border-white/10 px-3 py-2.5 rounded-full flex flex-col items-start transition text-right">
-                <span className="flex items-center gap-1.5 font-bold"><span className={`w-2 h-2 rounded-full ${d.confidence==="عالي"?"bg-emerald-400":d.confidence==="متوسط"?"bg-amber-400":"bg-white/40"}`} />{d.name} {d.fragment && <span className="text-[10px] bg-black/30 border border-white/10 px-1.5 py-0.5 rounded-full font-mono text-white/50">قرأ: {d.fragment}</span>}</span>
-                {(d.dose||d.frequency) && <span className="text-[11px] text-white/50 mr-3.5">{[d.dose,d.frequency].filter(Boolean).join(" · ")}</span>}
-                {d.reason && <span className="text-[10px] text-white/35 mr-3.5 mt-0.5 leading-tight line-clamp-1">{d.reason}</span>}
-              </button>
+              <div key={i} className="bg-white/[0.04] border border-white/10 rounded-xl p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button onClick={()=> onChange(value ? value + "\n" + d.name + (d.dose ? " "+d.dose:"") : d.name)} className="text-xs bg-white/10 hover:bg-emerald-500/20 border border-white/10 px-3 py-2 rounded-full flex items-center gap-1.5 font-bold transition">
+                    <span className={`w-2 h-2 rounded-full ${d.confidence==="عالي"?"bg-emerald-400":d.confidence==="متوسط"?"bg-amber-400":"bg-white/40"}`} />{d.name} {d.fragment && <span className="text-[10px] bg-black/30 border border-white/10 px-1.5 py-0.5 rounded-full font-mono text-white/60">قرأ: {d.fragment}</span>}
+                  </button>
+                  {(d.dose||d.frequency) && <span className="text-[11px] text-white/50">{[d.dose,d.frequency].filter(Boolean).join(" · ")}</span>}
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full border ${d.confidence==="عالي"?"bg-emerald-500 text-white border-emerald-400":d.confidence==="متوسط"?"bg-amber-500 text-black border-amber-400":"bg-white/10 text-white/60"}`}>{d.confidence}</span>
+                </div>
+                {d.reason && <div className="text-[11px] text-white/35 mt-1 leading-relaxed">💡 {d.reason}</div>}
+                {d.candidates && d.candidates.length>0 && (
+                  <div className="mt-2">
+                    <div className="text-[10px] font-bold text-violet-300">🔍 مرشحو Drug Eye (قارن السطر بالصورة):</div>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {d.candidates.slice(0,3).map((c:any,idx:number)=>(
+                        <button key={idx} onClick={()=> onChange(value ? value + "\n" + c.name : c.name)} className={`text-[11px] px-2.5 py-1.5 rounded-full border flex items-center gap-1.5 transition ${idx===0?"bg-violet-600 text-white border-violet-500 hover:bg-violet-500":"bg-white/5 border-white/10 text-white/80 hover:bg-white/10"}`}>
+                          <span className="font-bold">{idx===0?"A":idx===1?"B":"C"}: {c.name}</span>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${c.score>=0.85?"bg-emerald-500 text-white":c.score>=0.65?"bg-amber-400 text-black":"bg-white/20"}`}>{Math.round(c.score*100)}%</span>
+                          {c.arabic && <span className="text-white/50">· {c.arabic.slice(0,15)}</span>}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="text-[10px] text-white/30 mt-1">⚠️ راجع الصورة — اضغط المرشح الصحيح، القرار لك/للصيدلي</div>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
+          {(visionRx as any).drugEyeEnrichment && (visionRx as any).drugEyeEnrichment.length>0 && (
+            <div className="mt-3 bg-violet-500/10 border border-violet-500/15 rounded-lg p-2.5">
+              <div className="text-[11px] font-bold text-violet-300">🧩 سطر-بصورة — كل سطر مقابل البدائل:</div>
+              {(visionRx as any).drugEyeEnrichment.slice(0,4).map((e:any,i:number)=>(
+                <div key={i} className="text-[11px] text-white/60 mt-1 flex gap-2"><span className="font-mono bg-black/20 px-1.5 py-0.5 rounded">"{e.query.slice(0,30)}"</span><span>→</span><span>{e.candidates[0]?.name} {e.candidates[0]&& Math.round(e.candidates[0].score*100)+"%"} {e.candidates[1]?" · "+e.candidates[1].name+" "+Math.round(e.candidates[1].score*100)+"%":""}</span></div>
+              ))}
+            </div>
+          )}
           {visionRx.correctedText && <button onClick={()=>onChange(visionRx.correctedText)} className="mt-3 w-full text-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg">✨ استخدم النص المصحح</button>}
+          {visionRx.transcribedText && <div className="mt-2 text-[11px] bg-black/20 border border-white/5 rounded-lg p-2 text-white/50"><div className="font-bold text-white/70">📜 النص الحرفي:</div><div className="mt-1 font-mono leading-relaxed whitespace-pre-wrap">{visionRx.transcribedText}</div></div>}
         </div>
       )}
       {predictBusy && <div className="text-xs text-violet-300 mt-2 animate-pulse">🤖 جاري التوقع...</div>}

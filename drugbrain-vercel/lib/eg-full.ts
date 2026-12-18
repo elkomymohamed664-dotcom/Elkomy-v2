@@ -15,17 +15,15 @@ export type EgDrugFull = {
 };
 
 let CACHE: EgDrugFull[] | null = null;
-let NORM_CACHE: { n: string; a: string; nameNorm: string; arabicNorm: string }[] | null = null;
+let NORM_CACHE: { n: string; a: string; activeNorm: string }[] | null = null;
 
 function getDataPath() {
-  // Try multiple locations (Vercel build output vs dev)
   const candidates = [
     path.join(process.cwd(), "drugbrain-vercel/data/eg-drugs.json"),
     path.join(process.cwd(), "data/eg-drugs.json"),
     path.join(__dirname, "../data/eg-drugs.json"),
   ];
   for (const p of candidates) if (fs.existsSync(p)) return p;
-  // fallback: process.cwd is drugbrain-vercel in Vercel
   return path.join(process.cwd(), "data/eg-drugs.json");
 }
 
@@ -37,14 +35,24 @@ export function loadFullDB(): EgDrugFull[] {
     CACHE = JSON.parse(raw) as EgDrugFull[];
     return CACHE!;
   } catch (e) {
-    console.warn("[eg-full] DB not found, fallback to empty", e);
+    console.warn("[eg-full] DB not found", e);
     CACHE = [];
     return CACHE;
   }
 }
 
+// Arabic normalization: unify alef, ya, ta marbuta, remove tatweel & diacritics
 function normalizeToken(s: string): string {
-  return s.trim().toLowerCase().replace(/[\u0640\u064B-\u0652]/g, "").replace(/\s+/g, " ");
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/[\u0640\u064B-\u0652]/g, "") // tatweel + tashkil
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function getNormCache() {
@@ -53,14 +61,15 @@ function getNormCache() {
   NORM_CACHE = db.map((d) => ({
     n: normalizeToken(d.name),
     a: normalizeToken(d.arabic || ""),
-    nameNorm: normalizeToken(d.name.split(" ")[0] + " " + d.name.split(" ").slice(1,2).join(" ")), // first 2 words
-    arabicNorm: normalizeToken(d.arabic || ""),
+    activeNorm: normalizeToken(d.active || ""),
   }));
   return NORM_CACHE!;
 }
 
 export function levenshtein(a: string, b: string): number {
   const m = a.length, n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
   const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
   for (let i = 0; i <= m; i++) dp[i][0] = i;
   for (let j = 0; j <= n; j++) dp[0][j] = j;
@@ -80,55 +89,73 @@ export function findMatchesFull(fragment: string, top=5): MatchFull[] {
   const db = loadFullDB();
   const normCache = getNormCache();
   const out: MatchFull[] = [];
-  // Fast pre-filter: if fragment length >=3, only consider drugs where first 3 letters appear somewhere
   const q3 = q.slice(0,3);
+  const qWords = q.split(" ").filter(Boolean);
+  const qFirst = qWords[0] || "";
+
   for (let i=0;i<db.length;i++) {
     const d = db[i];
     const nc = normCache[i];
-    // Quick skip: if fragment 3-gram not in name nor arabic, skip unless very short
-    if (q.length >= 4 && !nc.n.includes(q3) && !nc.a.includes(q3)) {
-      // still allow via active ingredient? keep strict for speed
-      continue;
+    // Fast skip: q3 must appear in name/arabic/active or first letter match
+    if (q.length >= 3 && q3.length===3) {
+      if (!nc.n.includes(q3) && !nc.a.includes(q3) && !nc.activeNorm.includes(q3)) {
+        // allow if first char matches and similarity possible for very short typo (e.g. carvid vs carvet)
+        if (qFirst[0] !== nc.n.split(" ")[0]?.[0]) continue;
+      }
     }
     const candidates = [d.name, d.arabic||"", d.active||""];
     let best=0; let bestHit=""; let by:"exact"|"fuzzy"|"alt"="fuzzy";
     for (const cand of candidates) {
       if (!cand) continue;
       const c = normalizeToken(cand);
+      if (!c) continue;
       if (c===q) { best=1; bestHit=cand; by="exact"; break; }
+      // exact first 2 words
+      const firstTwo = c.split(" ").slice(0,2).join(" ");
+      const qTwo = q.split(" ").slice(0,2).join(" ");
+      if (firstTwo === qTwo && qTwo.length>=4) { best=0.95; bestHit=cand; by="exact"; break; }
       const sim = similarity(q,c);
       if (sim > best) { best=sim; bestHit=cand; by="fuzzy"; }
+      // substring bonus (handles OCR fragments)
       if (c.includes(q) && q.length>=3) {
-        const subScore = 0.7 + (q.length / c.length)*0.3;
+        const subScore = 0.72 + (q.length / c.length)*0.28;
         if (subScore > best) { best=subScore; bestHit=cand; by="fuzzy"; }
       }
-      // also check first two words exact
-      const firstTwo = c.split(" ").slice(0,2).join(" ");
-      if (firstTwo === q) { best=1; bestHit=cand; by="exact"; break; }
+      // word-level best
+      const cWords = c.split(" ");
+      for (const cw of cWords) {
+        if (cw.length<3) continue;
+        const ws = similarity(qFirst, cw);
+        if (ws > 0.78 && ws > best) { best = ws*0.92; bestHit=cand; by="fuzzy"; }
+      }
     }
-    if (best >= 0.55) out.push({ drug: d, score: Math.round(best*100)/100, by, hit: bestHit });
+    if (best >= 0.50) out.push({ drug: d, score: Math.round(best*100)/100, by, hit: bestHit });
   }
   return out.sort((a,b)=> b.score-a.score).slice(0, top);
 }
 
-// Helper for OCR validation: check if a drug name exists in full DB
 export function existsInFullDB(name: string, threshold=0.80): boolean {
-  const q = normalizeToken(name.split(" ")[0]); // first word
+  const q = normalizeToken(name.split(" ")[0]);
   if (!q) return false;
   const db = loadFullDB();
   const normCache = getNormCache();
   for (let i=0;i<db.length;i++) {
     const firstWord = normCache[i].n.split(" ")[0];
+    if (!firstWord) continue;
     if (firstWord === q) return true;
     if (similarity(q, firstWord) >= threshold) return true;
   }
   return false;
 }
 
-// Get full record by exact name
 export function getByName(name: string): EgDrugFull | null {
   const q = normalizeToken(name);
   const db = loadFullDB();
   for (const d of db) if (normalizeToken(d.name)===q) return d;
   return null;
+}
+
+// Helper: split prescription lines intelligently
+export function splitPrescriptionLines(text: string): string[] {
+  return text.split(/[\n\r]+|•|·|●|^\s*\d+[\.\)]\s*|;\s*/).map(s=>s.trim()).filter(s=> s.length>=2);
 }
