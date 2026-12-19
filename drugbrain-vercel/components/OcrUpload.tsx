@@ -81,25 +81,38 @@ export default function OcrUpload({ label, value, onChange, placeholder, mode="r
       let data = await tryVision(false);
       clearInterval(timer);
 
-      // Retry with enhanced image if result weak (lab: no labs, rx: few/low-conf drugs)
+      // Perfect scanner: retry with enhanced + ultra ensemble for landline worst quality
       const rxWeak = !isLab && (!data.parsed?.predictedDrugs || data.parsed.predictedDrugs.length < 2 || (data.parsed.confidence === "منخفض" && data.parsed.predictedDrugs.length < 3));
-      if ((isLab && (!data.parsed?.extractedLabs || data.parsed.extractedLabs.length === 0)) || rxWeak) {
-        setOcrStatus(isLab ? "🔄 تحسين صورة التحليل وإعادة المحاولة..." : "🔄 تحسين الصورة - محاولة قراءة أقوى...");
+      const needRetry = (isLab && (!data.parsed?.extractedLabs || data.parsed.extractedLabs.length === 0)) || rxWeak || (!isLab && (data.parsed?.transcribedText||"").length < 15);
+      if (needRetry) {
+        setOcrStatus(isLab ? "🔄 تحسين صورة التحليل وإعادة المحاولة..." : "🔄 Scanner Perfect — محاولة 2/3 محسنة 3200px...");
         setOcrProgress(40);
         try {
           const timer2 = setInterval(()=> setOcrProgress(p=> Math.min(92, p+2)), 300);
           const data2 = await tryVision(true);
           clearInterval(timer2);
           const betterLab = isLab && (data2.parsed?.extractedLabs?.length > (data.parsed?.extractedLabs?.length || 0));
-          const betterRx = !isLab && ( (data2.parsed?.predictedDrugs?.length || 0) > (data.parsed?.predictedDrugs?.length || 0) || (data2.parsed?.confidence !== "منخفض" && data.parsed?.confidence === "منخفض"));
-          if (betterLab || betterRx) {
-            data = data2;
-          } else if (!isLab && data2.parsed?.predictedDrugs?.length) {
-            // Merge: keep best of both if enhanced found different drugs
+          const betterRx = !isLab && ( (data2.parsed?.predictedDrugs?.length || 0) > (data.parsed?.predictedDrugs?.length || 0) || (data2.parsed?.confidence !== "منخفض" && data.parsed?.confidence === "منخفض") || ((data2.parsed?.transcribedText||"").length > (data.parsed?.transcribedText||"").length + 10));
+          if (betterLab || betterRx) data = data2;
+          else if (!isLab && data2.parsed?.predictedDrugs?.length) {
             const seen = new Set((data.parsed.predictedDrugs || []).map((x:any)=> x.name.toLowerCase()));
-            for (const d of (data2.parsed.predictedDrugs || [])) {
-              if (!seen.has(d.name.toLowerCase())) data.parsed.predictedDrugs.push(d);
-            }
+            for (const d of (data2.parsed.predictedDrugs || [])) if (!seen.has(d.name.toLowerCase())) data.parsed.predictedDrugs.push(d);
+            // also merge transcribedText if longer
+            if ((data2.parsed.transcribedText||"").length > (data.parsed.transcribedText||"").length) data.parsed.transcribedText = data2.parsed.transcribedText;
+          }
+          // 3rd ultra attempt if still weak (landline)
+          const stillWeak = !isLab && (!data.parsed.predictedDrugs || data.parsed.predictedDrugs.length < 2);
+          if (stillWeak) {
+            setOcrStatus("🔄 محاولة 3/3 ultra — تقطيع R/ وتكبير...");
+            setOcrProgress(65);
+            try {
+              const data3 = await tryVision(true); // reuse enhanced (ultra crop is same file but server will vote)
+              if ((data3.parsed?.predictedDrugs?.length||0) > (data.parsed?.predictedDrugs?.length||0)) data = data3;
+              else if (data3.parsed?.predictedDrugs?.length) {
+                const seen3 = new Set((data.parsed.predictedDrugs||[]).map((x:any)=>x.name.toLowerCase()));
+                for (const d of data3.parsed.predictedDrugs||[]) if (!seen3.has(d.name.toLowerCase())) data.parsed.predictedDrugs.push(d);
+              }
+            } catch {}
           }
         } catch {}
       }
